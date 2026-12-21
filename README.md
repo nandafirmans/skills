@@ -1,6 +1,6 @@
 # Agent skills by nandafirmans
 
-Agent skills for frontend work: code structure, ticket drafting and conflict resolution. They work with Claude Code, Cursor, Codex, Gemini CLI and other agents that support `SKILL.md`.
+Agent skills for frontend work: code structure, ticket drafting, conflict resolution and regression prevention. They work with Claude Code, Cursor, Codex, Gemini CLI and other agents that support `SKILL.md`.
 
 ## Install
 
@@ -14,6 +14,7 @@ Install specific skills:
 
 ```bash
 npx skills add nandafirmans/skills --skill fe-structure
+npx skills add nandafirmans/skills --skill prevent-regressions
 npx skills add nandafirmans/skills --skill ticket-draft resolve-conflicts
 ```
 
@@ -28,6 +29,7 @@ To update, run the install command again.
 | [fe-structure](skills/fe-structure/SKILL.md) | Structure JS/TS frontend code: domain/feature folders with slices, a layered data layer, small query/mutation hooks with key factories, and small global stores. |
 | [ticket-draft](skills/ticket-draft/SKILL.md) | Draft a frontend ticket from findings, a bug report, a feature request, a screenshot or an API spec, without inventing requirements. |
 | [resolve-conflicts](skills/resolve-conflicts/SKILL.md) | Resolve an in-progress merge, rebase or cherry-pick conflict hunk by hunk, lint the changed files, stage them and stop for approval. |
+| [prevent-regressions](skills/prevent-regressions/SKILL.md) | Trace recurring bugs to their cause and add a focused test, type constraint or lint rule. |
 
 ## fe-structure
 
@@ -61,6 +63,12 @@ Use it during an in-progress merge, rebase or cherry-pick.
 - **Special files:** regenerates lockfiles and generated files instead of hand-merging; handles binary and delete-vs-modify conflicts.
 - **Checks:** confirms no conflict markers remain and lints only the changed files.
 - **Stops before finishing:** stages the resolved files, reports what it chose per hunk, and gives you the command to continue.
+
+## prevent-regressions
+
+Use it to fix a recurring bug or review AI-generated code for shortcuts. It checks the failing case and a nearby valid case, then reports what it verified. In review mode it suggests changes without editing files.
+
+Inspired by [Lauren Tan’s interview on Syntax](https://www.youtube.com/watch?v=oUxt3qG3QvE).
 
 ## License
 
