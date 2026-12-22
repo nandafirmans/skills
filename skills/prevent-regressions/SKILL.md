@@ -1,11 +1,13 @@
 ---
 name: prevent-regressions
-description: Apply Lauren Tan’s determinism-first approach to coding tasks. Use when fixing recurring bugs, reviewing AI-generated shortcuts, hardening a codebase for agents, or turning project conventions into enforceable checks.
+description: Turn bugs and agent mistakes into enforceable checks (tests, types, lint rules, safer APIs). Use when fixing a recurring bug or regression, reviewing AI-generated shortcuts, hardening a codebase for agents, or converting project conventions into tooling.
 ---
 
 # Prevent regressions
 
 Make the next occurrence easy to detect with a command or impossible through the API. Keep the change proportional to the evidence.
+
+Based on Lauren Tan’s determinism-first approach, discussed in [Syntax #1064](https://syntax.fm/show/1064/stop-writing-markdown-for-your-ai).
 
 ## Establish intent
 
@@ -20,10 +22,12 @@ Make the next occurrence easy to detect with a command or impossible through the
 | A valid operation produces the wrong result | Add a regression test at the public behavior boundary and fix the responsible logic. |
 | Callers can construct impossible states | Narrow the type or redesign the API. Validate untrusted input at runtime. |
 | Code crosses a forbidden module boundary | Use existing directory or filename conventions and enforce imports with the project’s tooling. Check indirect paths if relevant. |
+| The same shortcut or API misuse recurs | Redesign the API so the misuse is impossible, or ban the pattern with a lint rule. Make the error message name the root-cause fix. |
+| A constraint depends on a file’s role | Encode the role in the filename or directory (e.g. `.server`, `.hot`) and enforce it with lint. Introduce a new convention only if tooling will check it. |
 | A stable rule covers many inputs or transitions | Consider a property or state-machine test. Reserve formal models for stable, critical properties and explain how they correspond to production code. |
 | A prototype’s behavior is still changing | Test the agreed behavior locally and leave unsettled choices flexible. |
 
-Reuse existing tooling. Add a shared rule only when the constraint applies across its scope and legitimate exceptions are understood. Avoid broad migrations for a local bug. Never silence diagnostics, weaken assertions, or bypass CI to obtain a pass.
+Reuse existing tooling. Add a shared rule only when the constraint applies across its scope and legitimate exceptions are understood. Avoid broad migrations for a local bug. Never silence diagnostics, weaken assertions, or bypass CI to obtain a pass. When hardening is in scope, enforce this with tooling too, such as ESLint’s `noInlineConfig`.
 
 ## Verify the safeguard
 
@@ -34,7 +38,7 @@ Reuse existing tooling. Add a shared rule only when the constraint applies acros
 
 ## Keep future context accurate
 
-Prefer executable constraints over repeating instructions in agent memory. Preserve useful comments explaining external limitations or design choices. Avoid unsolicited Markdown, incident-specific prompt rules and speculative abstractions. If a change to agent instructions is requested, try it against both the triggering case and a different valid task to detect overfitting.
+Prefer executable constraints over repeating instructions in agent memory. Keep comments that link to an external constraint, such as an upstream issue. Express other rationale through names, types or tests. Do not mass-delete existing comments outside the task’s scope. Avoid unsolicited Markdown, incident-specific prompt rules and speculative abstractions. If a change to agent instructions is requested, try it against both the triggering case and a different valid task to detect overfitting.
 
 ## Example
 
