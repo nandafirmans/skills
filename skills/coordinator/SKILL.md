@@ -27,7 +27,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` and follow it for every herdr command.
-3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token 'link=  coordinator'`.
+3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon.
 4. Show the agent tasks only (blocked and finished). That needs no logins.
 
 ## Tasks
@@ -48,13 +48,13 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 ## Delegate
 
 - **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. When no worker can take one, ask the user.
-- **Reuse first.** Prompt a live worker already on that repo and topic. Otherwise start one, of your own agent kind unless the user names another, in that repo's workspace. Keep at most 10 workers that you started running at once.
+- **Reuse within a role.** Prompt a live worker again only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Keep at most 10 workers that you started running at once.
 - **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Tell it to ask when something is unclear instead of guessing.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
 - **Roles.** A role file holds standing instructions for a kind of job. They live in `roles/` beside this file (`developer`, `reviewer`, `tester`, `investigator`); `<repo>/.coordinator/roles/<role>.md` replaces the one of the same name. When one fits the job, include its text in the brief.
 - **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label <worker name> --no-focus` and start the worker in that tab's pane. Your own tab stays unsplit.
-- **Label each worker** you start or prompt: the same command with the worker's pane ID and `'link=<icon>  <role>'`: `` developer, `` reviewer, `` any other role.
+- **Label each worker** you start or prompt: the same command with the worker's pane ID and `$'link=\uXXXX  <role>'`: `f121` developer, `f06e` reviewer, `f007` any other role.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
