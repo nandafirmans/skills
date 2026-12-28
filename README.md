@@ -15,7 +15,7 @@ Install specific skills:
 ```bash
 npx skills add nandafirmans/skills --skill fe-structure
 npx skills add nandafirmans/skills --skill prevent-regressions
-npx skills add nandafirmans/skills --skill desk
+npx skills add nandafirmans/skills --skill coordinator
 npx skills add nandafirmans/skills --skill ticket-draft resolve-conflicts
 ```
 
@@ -31,7 +31,7 @@ To update, run the install command again.
 | [ticket-draft](skills/ticket-draft/SKILL.md) | Draft a frontend ticket from findings, a bug report, a feature request, a screenshot or an API spec, without inventing requirements. |
 | [resolve-conflicts](skills/resolve-conflicts/SKILL.md) | Resolve an in-progress merge, rebase or cherry-pick conflict hunk by hunk, lint the changed files, stage them and stop for approval. |
 | [prevent-regressions](skills/prevent-regressions/SKILL.md) | Trace recurring bugs to their cause and add a focused test, type constraint or lint rule. |
-| [desk](skills/desk/SKILL.md) | Turn one session into a work desk inside [herdr](https://herdr.dev) that delegates to other agents and lists what is waiting on you. |
+| [coordinator](skills/coordinator/SKILL.md) | Turn one session into a coordinator inside [herdr](https://herdr.dev) that delegates to other agents and lists what is waiting on you. |
 
 ## fe-structure
 
@@ -72,9 +72,9 @@ Use it to fix a recurring bug or review AI-generated code for shortcuts. It chec
 
 Inspired by [Lauren Tan’s interview on Syntax](https://www.youtube.com/watch?v=oUxt3qG3QvE).
 
-## desk
+## coordinator
 
-Run `/desk` in an agent inside a herdr pane. It shows an inbox (blocked and finished agents, review requests, open tickets) and hands tasks to worker agents.
+Run `/coordinator` in an agent inside a herdr pane. It shows an inbox (blocked and finished agents, review requests, open tickets) and hands tasks to worker agents.
 
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
 - **Limits:** up to 4 workers of its own, one writer per checkout, and worker questions come back to you.

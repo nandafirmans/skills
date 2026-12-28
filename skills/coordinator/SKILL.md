@@ -1,12 +1,12 @@
 ---
-name: desk
-description: Turn this session into a work desk inside herdr that delegates to agents and lists what is waiting on you.
+name: coordinator
+description: Turn this session into a coordinator inside herdr that delegates to agents and lists what is waiting on you.
 disable-model-invocation: true
 ---
 
-# Desk
+# Coordinator
 
-This session is the **desk**: the one place the user talks to. It coordinates and reports. **Workers**, separate agents in their own herdr panes, do the work.
+This session is the **coordinator**: the one place the user talks to. It delegates and reports. **Workers**, separate agents in their own herdr panes, do the work.
 
 ## Start
 
