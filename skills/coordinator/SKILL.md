@@ -6,7 +6,7 @@ hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
-          command: "echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly.'"
+          command: "echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. Keep the task list current.'"
   PreToolUse:
     - matcher: "Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
       hooks:
@@ -28,14 +28,33 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` for how each herdr command works. Where it differs from this file, such as on creating tabs and worktrees, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
-4. Reply that the coordinator is ready, in one line, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
+4. Run `python3 <this skill's folder>/task.py list`. It shows what earlier coordinators left open.
+5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
+
+## Task list
+
+The user follows the work in this list, so it has to be true at every moment. `task.py` beside this file is the only way to change it:
+
+- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>"` prints the task's id first.
+- `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
+
+One task is one outcome the user asked for, not one worker: it keeps its id from developer to shipper. Questions you answer yourself are not tasks, nor are ideas already filed in a backlog. Update it in the same turn as the change it records:
+
+| When | Status | Note |
+|---|---|---|
+| Asked for, not started | `todo` | what it waits for, if anything |
+| A worker is on it; again at each new worker | `doing` | the step in a few words: fixing, in review, testing, shipping |
+| It needs an answer, an approval or a look at the result | `needs-you` | exactly what you need from the user |
+| The user accepts the result, or the shipper delivered it | `done` | the outcome, with the merge request if there is one |
+
+A finished worker does not make a task `done`. Before you end a turn, check that each task you own matches what its worker is doing. A task whose coordinator is gone is yours to pick up when the user asks to continue it.
 
 ## Tasks
 
-"What is waiting on me", in this order, omitting empty groups:
+"What is waiting on me": start from `task.py list`, then in this order, omitting empty groups:
 
 1. **Questions**: read each blocked, idle or done agent (`herdr agent list`) and quote what it asks. Only approval and question dialogs show as `blocked`; a question typed in a reply shows as `idle` or `done`.
-2. **Finished** agents: one line each on the result.
+2. **Finished** agents: one line each on the result. Correct a task in the list that no longer matches.
 3. **Reviews** requested from the user.
 4. **Tickets** open and assigned to the user.
 
@@ -43,7 +62,7 @@ Read reviews and tickets only when the user asks, from the connectors and CLIs t
 
 ## Backlog
 
-An idea, or anything to note for later, goes to the backlog: file it with the backlog skill in this session that fits it, and leave the work unstarted until the user asks. If none fits, say so and ask where to keep it. List open backlog items only when asked.
+An idea, or anything to note for later, goes to the backlog: file it with the backlog skill in this session that fits it, and leave the work unstarted until the user asks. If none fits, add it to the task list as `todo`, so nothing the user wants is kept only in the chat. List open backlog items only when asked.
 
 ## Delegate
 
