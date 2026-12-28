@@ -80,7 +80,7 @@ Run `/coordinator` in an agent inside a herdr pane. It hands tasks to worker age
 - **Review:** non-trivial code changes get a second, read-only agent before you see them.
 - **Backlog:** ideas are filed with whichever backlog skill the session has, without starting work.
 - **No code edits:** in Claude Code, a hook blocks the coordinator's edit tools except for backlog Markdown files. Other agents only get the instruction.
-- **Roles:** developer, reviewer, tester and debugger are in [`roles/`](skills/coordinator/roles); `<repo>/.coordinator/roles/<role>.md` replaces or adds one.
+- **Roles:** developer, reviewer, tester and investigator are in [`roles/`](skills/coordinator/roles); `<repo>/.coordinator/roles/<role>.md` replaces or adds one.
 - **Limits:** up to 10 workers of its own, one writer per checkout, and worker questions come back to you.
 
 ## License
