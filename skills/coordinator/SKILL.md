@@ -8,13 +8,13 @@ hooks:
         - type: command
           command: "echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly.'"
   PreToolUse:
-    - matcher: "Edit|Write|NotebookEdit"
+    - matcher: "Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
       hooks:
         - type: command
           command: |
             python3 -c 'import json,sys
             i=json.load(sys.stdin)["tool_input"]
-            f=(i.get("file_path") or i.get("notebook_path") or "").lower()
+            f=(i.get("file_path") or i.get("notebook_path") or i.get("relative_path") or "").lower()
             if not (f.endswith(".md") and "backlog" in f):
                 print("The coordinator does not edit files. Hand this to a worker.", file=sys.stderr); sys.exit(2)'
 ---
@@ -27,7 +27,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` and follow it for every herdr command.
-3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token 'link=★ coordinator'`.
+3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token 'link=  coordinator'`.
 4. Show the agent tasks only (blocked and finished). That needs no logins.
 
 ## Tasks
@@ -52,7 +52,8 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Tell it to ask when something is unclear instead of guessing.
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
 - **Roles.** A role file holds standing instructions for a kind of job: `<repo>/.coordinator/roles/<role>.md`, else `~/.config/coordinator/roles/<role>.md`. When one fits the job (`developer`, `reviewer`, or any other name), include its text in the brief.
-- **Label each worker** you start or prompt: the same command with `'link=↳ coordinator'` and the worker's pane ID.
+- **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label <worker name> --no-focus` and start the worker in that tab's pane. Your own tab stays unsplit.
+- **Label each worker** you start or prompt: the same command with the worker's pane ID and `'link=<icon>  <role>'`: `` developer, `` reviewer, `` any other role.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
@@ -62,7 +63,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 For code changes beyond a small one (copy, styling, a one-line fix):
 
 1. **Developer** runs lint or tests and shows the output, or says why it could not.
-2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, `--tools Read,Grep,Glob` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
+2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
 3. **Filter** the findings: drop style and out-of-scope ones, send the rest to the developer.
 4. **Check once:** the same reviewer reads the new diff. Bring what is still open to the user.
 
