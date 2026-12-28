@@ -28,7 +28,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` and follow it for every herdr command.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon.
-4. Show the agent tasks only (blocked and finished). That needs no logins.
+4. Reply that the coordinator is ready, in one line, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
 ## Tasks
 

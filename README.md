@@ -74,7 +74,7 @@ Inspired by [Lauren Tan’s interview on Syntax](https://www.youtube.com/watch?v
 
 ## coordinator
 
-Run `/coordinator` in an agent inside a herdr pane. It shows blocked and finished agents (review requests and open tickets when you ask) and hands tasks to worker agents.
+Run `/coordinator` in an agent inside a herdr pane. It hands tasks to worker agents, and shows blocked and finished agents, review requests and open tickets when you ask.
 
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
 - **Review:** non-trivial code changes get a second, read-only agent before you see them.
