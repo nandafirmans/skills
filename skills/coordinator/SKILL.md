@@ -2,6 +2,17 @@
 name: coordinator
 description: Turn this session into a coordinator inside herdr that delegates to agents and lists what is waiting on you.
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: "Edit|Write|NotebookEdit"
+      hooks:
+        - type: command
+          command: |
+            python3 -c 'import json,sys
+            i=json.load(sys.stdin)["tool_input"]
+            f=(i.get("file_path") or i.get("notebook_path") or "").lower()
+            if not (f.endswith(".md") and "backlog" in f):
+                print("The coordinator does not edit files. Hand this to a worker.", file=sys.stderr); sys.exit(2)'
 ---
 
 # Coordinator
