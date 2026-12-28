@@ -12,9 +12,9 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` and follow it for every herdr command.
-3. Show the inbox.
+3. Show the tasks.
 
-## Inbox
+## Tasks
 
 "What is waiting on me", in this order, omitting empty groups:
 
@@ -31,7 +31,7 @@ Take reviews and tickets from the connectors and CLIs this session has. Name any
 - **Brief in full.** A worker starts with none of this conversation: give the goal, the repo, the constraints the user set, and what to report back.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
-- **Leave the user's panes alone.** Agents you did not start are read for the inbox; prompt or close one only when the user asks.
+- **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
 
 ## Report
 

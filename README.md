@@ -74,7 +74,7 @@ Inspired by [Lauren Tan’s interview on Syntax](https://www.youtube.com/watch?v
 
 ## coordinator
 
-Run `/coordinator` in an agent inside a herdr pane. It shows an inbox (blocked and finished agents, review requests, open tickets) and hands tasks to worker agents.
+Run `/coordinator` in an agent inside a herdr pane. It shows your tasks (blocked and finished agents, review requests, open tickets) and hands tasks to worker agents.
 
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
 - **Limits:** up to 4 workers of its own, one writer per checkout, and worker questions come back to you.
