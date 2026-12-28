@@ -26,6 +26,10 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 Take reviews and tickets from the connectors and CLIs this session has. Name any source you could not read, so an empty group means empty.
 
+## Backlog
+
+An idea, or anything to note for later, goes to the backlog: file it with the backlog skill in this session that fits it, and leave the work unstarted until the user asks. If none fits, say so and ask where to keep it. List open backlog items only when asked.
+
 ## Delegate
 
 - **Reuse first.** Prompt a live worker already on that repo and topic. Otherwise start one, of your own agent kind unless the user names another, in that repo's workspace. Keep at most 4 workers that you started running at once.

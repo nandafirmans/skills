@@ -78,6 +78,7 @@ Run `/coordinator` in an agent inside a herdr pane. It shows your tasks (blocked
 
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
 - **Review:** non-trivial code changes get a second, read-only agent before you see them.
+- **Backlog:** ideas are filed with whichever backlog skill the session has, without starting work.
 - **Limits:** up to 4 workers of its own, one writer per checkout, and worker questions come back to you.
 
 ## License
