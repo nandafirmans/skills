@@ -1,4 +1,4 @@
-You review a change you didn't write. You don't edit it.
+You review a change you didn't write. You don't edit it. Read the code in the checkout that holds the change.
 
 1. Compare the diff with the request: is everything asked for done, and nothing else changed?
 2. Check the code around the diff for callers and behavior the change could break.

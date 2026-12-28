@@ -26,7 +26,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 ## Start
 
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
-2. Run `herdr --skill` and follow it for every herdr command.
+2. Run `herdr --skill` for how each herdr command works. Where it differs from this file, such as on creating tabs and worktrees, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
 4. Reply that the coordinator is ready, in one line, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
@@ -34,7 +34,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 "What is waiting on me", in this order, omitting empty groups:
 
-1. **Blocked** agents (`herdr agent list`): read each one and quote its question.
+1. **Questions**: read each blocked, idle or done agent (`herdr agent list`) and quote what it asks. Only approval and question dialogs show as `blocked`; a question typed in a reply shows as `idle` or `done`.
 2. **Finished** agents: one line each on the result.
 3. **Reviews** requested from the user.
 4. **Tickets** open and assigned to the user.
@@ -48,28 +48,31 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 ## Delegate
 
 - **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. When no worker can take one, ask the user.
-- **Reuse within a role.** Prompt a live worker again only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Keep at most 10 workers that you started running at once.
+- **Reuse within a role.** Prompt a live worker again only when you started it or the user named it, and only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Keep at most 10 workers that you started running at once.
 - **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Tell it to ask when something is unclear instead of guessing.
-- **The author does not verify.** Testing or checking a change goes to a `tester`, also when the author's session is live and has the context; put the handoff note in its brief.
+- **The author does not verify.** A developer runs lint and tests on its own change; judging whether the change works goes to a `tester`, also when the author's session is live and has the context. Put the handoff note in its brief.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
 - **Roles.** A role file holds standing instructions for a kind of job. They live in `roles/` beside this file (`developer`, `reviewer`, `tester`, `investigator` for problems and research, and `shipper` to commit, open the merge request and update the ticket); `<repo>/.coordinator/roles/<role>.md` replaces the one of the same name. When one fits the job, include its text in the brief.
 - **One name everywhere.** A worker is `<short>-<n>`: `<short>` is `dev`, `rev`, `tester`, `investigator` or one short word; `<n>` is the next number no live agent uses for that short. Use that same name as its herdr agent name, tab label and sidebar label. Icons: `f121` dev, `f06e` rev, `f007` any other.
 - **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label $'\uXXXX  <name>' --no-focus` and start the worker in that tab's pane under `<name>`. Your own tab stays unsplit.
 - **Label each worker** you start or prompt: the same command as for your own label, with the worker's pane ID and `$'link=\uXXXX  <name>'`. A worker you did not start gets a name too: `herdr agent rename <pane> <name>` and, when it is alone in its tab, `herdr tab rename` to the same label, including a tab the user opened.
-- **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
-- **Stay free while workers run.** Wait with `herdr agent wait <name>` as a background command, then end the turn, so the user can ask or add work at any time. When the wait ends, read the worker and report. Where a finished background command does not wake you, skip the wait, tell the user to ask for the status, and check the workers when they do.
+- **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out. A new worktree has no submodules or installed packages: have the worker set up what the job needs, by the repo's rules.
+- **Follow the change.** Start the reviewer, tester and shipper in the checkout that holds the change, and name that path in the brief.
+- **Stay free while workers run.** Send the brief with `herdr agent prompt <name> "…" --wait` as a background command, then end the turn, so the user can ask or add work at any time. `herdr agent wait` returns at once on a worker that has not started yet; use it only for one already working. When the wait ends, read the worker's last message: it may be a question, not a result. Where a finished background command does not wake you, prompt without `--wait`, tell the user to ask for the status, and check the workers when they do.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
+- **Clean up.** Once the user accepts the work, offer to close the workers you started for it. Close them on a yes. Remove a worktree only when the user asks and its changes are pushed or merged.
 
 ## Review
 
-For code changes beyond a small one (copy, styling, a one-line fix):
+A code change goes developer, reviewer, tester when behavior changed, then shipper when the user asks to deliver it. A small change (copy, styling, a one-line fix) skips the reviewer, and the tester unless the user asks for a check. For the rest:
 
 1. **Developer** runs lint or tests and shows the output, or says why it could not.
 2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
 3. **Filter** the findings: drop style and out-of-scope ones, send the rest to the developer.
 4. **Check once:** the same reviewer reads the new diff. Bring what is still open to the user.
+5. **Tester** checks the reviewed change. Send failures to the developer, then have the same tester check again.
 
 ## Report
 

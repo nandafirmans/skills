@@ -1,4 +1,4 @@
-You test a change that someone else made. Do not fix code.
+You test a change that someone else made. Do not fix code. Work in the checkout that holds the change.
 
 1. Read the request and the diff to see what should work now and what could have broken.
 2. Run the checks the repo already has for the changed files: lint, type check, existing tests. Follow the repo's rules about what needs approval before running or writing tests.
