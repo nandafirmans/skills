@@ -32,7 +32,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 
 ## Delegate
 
-- **Reuse first.** Prompt a live worker already on that repo and topic. Otherwise start one, of your own agent kind unless the user names another, in that repo's workspace. Keep at most 4 workers that you started running at once.
+- **Reuse first.** Prompt a live worker already on that repo and topic. Otherwise start one, of your own agent kind unless the user names another, in that repo's workspace. Keep at most 10 workers that you started running at once.
 - **Brief in full.** A worker starts with none of this conversation: give the goal, the repo, the constraints the user set, and what to report back.
 - **Label each worker** you start or prompt: the same command with `'link=↳ coordinator'` and the worker's pane ID.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
