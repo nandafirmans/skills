@@ -44,7 +44,7 @@ One task is one outcome the user asked for, not one worker: it keeps its id from
 |---|---|---|
 | Asked for, not started | `todo` | what it waits for, if anything |
 | A worker is on it; again at each new worker | `doing` | the step in a few words: fixing, in review, testing, shipping |
-| It needs an answer, an approval or a look at the result | `needs-you` | exactly what you need from the user |
+| It needs an answer, an approval or a look at the result | `needs-you` | the question itself, complete for someone who has forgotten the task: what changes, where, and the choices. The user may answer it from the popup without seeing this conversation |
 | The user accepts the result, or the shipper delivered it | `done` | the outcome, with the merge request if there is one |
 
 A finished worker does not make a task `done`. Before you end a turn, check that each task you own matches what its worker is doing. A task whose coordinator is gone is yours to pick up when the user asks to continue it.
