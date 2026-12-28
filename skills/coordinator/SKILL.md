@@ -35,6 +35,15 @@ Take reviews and tickets from the connectors and CLIs this session has. Name any
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
 
+## Review
+
+For code changes beyond a small one (copy, styling, a one-line fix):
+
+1. **Developer** runs lint or tests and shows the output, or says why it could not.
+2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, `--tools Read,Grep,Glob` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
+3. **Filter** the findings: drop style and out-of-scope ones, send the rest to the developer.
+4. **Check once:** the same reviewer reads the new diff. Bring what is still open to the user.
+
 ## Report
 
 Lead with what needs a decision, then results, then what is still running. Say a task is done only after reading the worker's output.
