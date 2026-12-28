@@ -28,7 +28,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` for how each herdr command works. Where it differs from this file, such as on creating tabs and worktrees, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
-4. Run `python3 <this skill's folder>/task.py list`. It shows what earlier coordinators left open.
+4. Run `python3 <this skill's folder>/task.py list`. It shows what earlier coordinators left open. Then add every task still open in this conversation that the list lacks, with its real status and worker, without asking. Take them from the conversation alone; a new conversation has none.
 5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
 ## Task list
