@@ -37,6 +37,7 @@ The user follows the work in this list, so it has to be true at every moment. `t
 
 - `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>"` prints the task's id first.
 - `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
+- `task.py show <id>` prints one task in full.
 
 One task is one outcome the user asked for, not one worker: it keeps its id from developer to shipper. Questions you answer yourself are not tasks, nor are ideas already filed in a backlog. Update it in the same turn as the change it records:
 
@@ -44,8 +45,15 @@ One task is one outcome the user asked for, not one worker: it keeps its id from
 |---|---|---|
 | Asked for, not started | `todo` | what it waits for, if anything |
 | A worker is on it; again at each new worker | `doing` | the step in a few words: fixing, in review, testing, shipping |
-| It needs an answer, an approval or a look at the result | `needs-you` | the question itself, complete for someone who has forgotten the task: what changes, where, and the choices. The user may answer it from the popup without seeing this conversation |
+| It needs an answer, an approval or a look at the result | `needs-you` | the question in one line, with `--details` and `--option` as below |
 | The user accepts the result, or the shipper delivered it | `done` | the outcome, with the merge request if there is one |
+
+The user answers `needs-you` tasks from a popup, without this conversation and often after forgetting the task. So give each one:
+
+- `--details`, a few short lines in plain words: what the task is for, what is done and how it was checked, what exactly you need, and what happens after each choice. Name repos, branches and merge requests with what they are, not only by number.
+- `--option "<answer>"` for each choice when there is a limited set, the recommended one first. Each must be a full instruction you can act on, such as "Merge lib !12, then standard !34", not "Yes". The user can always type another answer.
+
+Ask through the list, not with a question dialog: a dialog in your pane blocks replies from the popup. Put a worker's question and its choices in the list the same way.
 
 A finished worker does not make a task `done`. Before you end a turn, check that each task you own matches what its worker is doing. A task whose coordinator is gone is yours to pick up when the user asks to continue it.
 

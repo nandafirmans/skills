@@ -8,7 +8,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 FILE = Path(os.environ.get("COORDINATOR_TASKS") or Path.home() / ".local/state/coordinator/tasks.md")
-FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated"]
+FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options"]
+BREAK = "<br>"  # a line break inside a table cell
 STATUSES = ["needs-you", "doing", "todo", "done"]
 TIME = "%Y-%m-%d %H:%M"
 
@@ -21,7 +22,13 @@ def load():
     if not FILE.exists():
         return []
     rows = [cells(line) for line in FILE.read_text().splitlines() if line.startswith("|")]
-    return [dict(zip(FIELDS, row)) for row in rows if len(row) == len(FIELDS) and row[0].isdigit()]
+    # Rows written before details and options existed are shorter.
+    return [dict.fromkeys(FIELDS, "") | dict(zip(FIELDS, row)) for row in rows if 7 <= len(row) <= len(FIELDS) and row[0].isdigit()]
+
+
+def clean(text):
+    lines = (" ".join(line.split()) for line in text.replace("|", "/").replace(BREAK, " ").strip().splitlines())
+    return BREAK.join(lines)
 
 
 def save(tasks):
@@ -42,17 +49,26 @@ def main():
     change.add_argument("--task")
     for command in (add, change):
         command.add_argument("--status", choices=STATUSES)
-        command.add_argument("--note", help="what is happening now, or what is needed from the user")
+        command.add_argument("--note", help="one line: what is happening now, or what is needed from the user")
+        command.add_argument("--details", help="the full story for the user, in several lines; required for needs-you")
+        command.add_argument("--option", action="append", help="one answer the user can pick; repeat it, recommended one first")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
     show = commands.add_parser("list", help="print open tasks and those done in the last 7 days")
     show.add_argument("--all", action="store_true", help="include older done tasks")
+    commands.add_parser("show", help="print one task in full").add_argument("id")
     args = parser.parse_args()
 
     if args.command == "list":
         week = (datetime.now() - timedelta(days=7)).strftime(TIME)
         for task in sorted(load(), key=lambda task: STATUSES.index(task["status"])):
             if args.all or task["status"] != "done" or task["updated"] >= week:
-                print(" | ".join(task[field] for field in FIELDS))
+                print(" | ".join(task[field] for field in FIELDS[:7]))
+        return
+
+    if args.command == "show":
+        task = next((t for t in load() if t["id"] == args.id), None) or parser.error(f"no task {args.id}")
+        for field in FIELDS:
+            print(f"{field}: {task[field].replace(BREAK, chr(10) + '  ')}")
         return
 
     FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -66,14 +82,22 @@ def main():
             task = next((t for t in tasks if t["id"] == args.id), None)
             if not task:
                 parser.error(f"no task {args.id}")
+        if args.status == "needs-you" and task["status"] != "needs-you" and not args.details:
+            parser.error("needs-you requires --details: the user answers from the popup, without this conversation")
+        if args.status or args.note:
+            task["options"] = ""  # they answered the earlier question
         for field in ("task", "status", "note", "worker"):
             value = getattr(args, field)
             if value is not None:
-                task[field] = " ".join(value.replace("|", "/").split())
+                task[field] = clean(value).replace(BREAK, " ")
+        if args.details is not None:
+            task["details"] = clean(args.details)
+        if args.option:
+            task["options"] = BREAK.join(clean(option).replace(BREAK, " ") for option in args.option)
         task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
         task["updated"] = datetime.now().strftime(TIME)
         save(tasks)
-    print(" | ".join(task[field] for field in FIELDS))
+    print(" | ".join(task[field] for field in FIELDS[:7]))
 
 
 if __name__ == "__main__":

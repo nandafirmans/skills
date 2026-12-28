@@ -22,7 +22,7 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(self.run_task("list").stdout, "")
         self.run_task("add", "Fix a | b\nnow")
         self.run_task("add", "Second", "--status", "doing", "--worker", "dev-1")
-        self.run_task("set", "2", "--status", "needs-you", "--note", "approve the commit")
+        self.run_task("set", "2", "--status", "needs-you", "--note", "approve the commit", "--details", "x")
         lines = self.run_task("list").stdout.splitlines()
         self.assertTrue(lines[0].startswith("2 | needs-you | Second | approve the commit | dev-1 | w1:p1 | "))
         self.assertTrue(lines[1].startswith("1 | todo | Fix a / b now | "))
@@ -30,10 +30,27 @@ class TaskTest(unittest.TestCase):
     def test_old_done_tasks_are_kept_but_hidden(self):
         self.run_task("add", "Old", "--status", "done")
         text = self.file.read_text()
-        stamp = text.splitlines()[-1].split("|")[-2].strip()
+        stamp = text.splitlines()[-1].split("|")[7].strip()
         self.file.write_text(text.replace(stamp, "2020-01-01 10:00"))
         self.assertEqual(self.run_task("list").stdout, "")
         self.assertIn("Old", self.run_task("list", "--all").stdout)
+
+    def test_needs_you_takes_details_and_options_until_the_next_question(self):
+        self.run_task("add", "One")
+        self.assertNotEqual(self.run_task("set", "1", "--status", "needs-you", "--note", "push?").returncode, 0)
+        self.run_task("set", "1", "--status", "needs-you", "--note", "push?", "--details", "Done:  a | b\n\nNeed: a push", "--option", "Push it", "--option", "Wait")
+        shown = self.run_task("show", "1").stdout
+        self.assertIn("details: Done: a / b\n  \n  Need: a push\n", shown)
+        self.assertIn("options: Push it\n  Wait\n", shown)
+        self.assertNotIn("Push it", self.run_task("list").stdout)
+        self.run_task("set", "1", "--status", "doing")
+        self.assertNotIn("Push it", self.run_task("show", "1").stdout)
+
+    def test_rows_from_before_details_still_load(self):
+        self.file.parent.mkdir()
+        self.file.write_text("| 4 | todo | Old row | n | dev-1 | w1:p1 | 2026-12-28 17:10 |\n")
+        self.run_task("set", "4", "--details", "more")
+        self.assertIn("details: more", self.run_task("show", "4").stdout)
 
     def test_unknown_task_fails_and_changes_nothing(self):
         self.run_task("add", "One")
