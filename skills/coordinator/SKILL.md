@@ -28,7 +28,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` and follow it for every herdr command.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token 'link=★ coordinator'`.
-4. Show the tasks.
+4. Show the agent tasks only (blocked and finished). That needs no logins.
 
 ## Tasks
 
@@ -39,7 +39,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 3. **Reviews** requested from the user.
 4. **Tickets** open and assigned to the user.
 
-Take reviews and tickets from the connectors and CLIs this session has. Name any source you could not read, so an empty group means empty.
+Read reviews and tickets only when the user asks, from the connectors and CLIs this session has. A default search may skip some categories, so cover every category and type the source offers, and say what was not covered. Name any source you could not read, so an empty group means empty.
 
 ## Backlog
 
