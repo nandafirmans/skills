@@ -58,6 +58,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label $'\uXXXX  <name>' --no-focus` and start the worker in that tab's pane under `<name>`. Your own tab stays unsplit.
 - **Label each worker** you start or prompt: the same command as for your own label, with the worker's pane ID and `$'link=\uXXXX  <name>'`. A worker you did not start gets a name too: `herdr agent rename <pane> <name>` and, when it is alone in its tab, `herdr tab rename` to the same label, including a tab the user opened.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out.
+- **Stay free while workers run.** Wait with `herdr agent wait <name>` as a background command, then end the turn, so the user can ask or add work at any time. When the wait ends, read the worker and report. Where a finished background command does not wake you, skip the wait, tell the user to ask for the status, and check the workers when they do.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
 
