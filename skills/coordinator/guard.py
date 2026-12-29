@@ -33,12 +33,17 @@ def in_backlog(path):
     return any("backlog" in part.lower() for part in path.split("/"))
 
 
-def on_backlog_branch(folder):
+def backlog_checkout(folder):
+    """Whether the whole checkout is a backlog, by its name or branch; a backlog folder inside a code checkout is not."""
     try:
-        shown = subprocess.run(["git", "-C", folder, "branch", "--show-current"], capture_output=True, text=True, timeout=5)
+        shown = [
+            subprocess.run(["git", "-C", folder, *ask], capture_output=True, text=True, timeout=5).stdout.strip()
+            for ask in (["rev-parse", "--show-toplevel"], ["branch", "--show-current"])
+        ]
     except (OSError, subprocess.SubprocessError):
-        return False
-    return "backlog" in shown.stdout.lower()
+        shown = ["", ""]
+    top, branch = shown
+    return in_backlog(os.path.basename(top)) or "backlog" in branch.lower() if top else in_backlog(folder)
 
 
 def free(path, cwd):
@@ -157,7 +162,7 @@ def simple(command, cwd, documents):
                     return what
         elif name in RUNNERS and not (args and args[0] in LOOK):
             files = plain[1:] if name == "npx" and plain[:1] == ["prettier"] else plain if name == "prettier" else []
-            if not in_backlog(cwd) and not (files and all(in_backlog(resolve(path, cwd)) for path in files)):
+            if not (files and all(in_backlog(resolve(path, cwd)) for path in files)) and not backlog_checkout(cwd):
                 return BUILD
         elif name == "node" and "--test" in args:
             return BUILD
@@ -172,11 +177,13 @@ def simple(command, cwd, documents):
                 args = args[2:] if args[0] in ("-C", "-c") else args[1:]
             sub, rest = (args or [""])[0], args[1:]
             paths = [arg for arg in rest if not arg.startswith("-")]
-            if in_backlog(folder) or sub in ("add", "rm", "mv") and paths and all(in_backlog(resolve(path, folder)) for path in paths):
+            if sub in ("add", "rm", "mv") and paths and all(in_backlog(resolve(path, folder)) for path in paths):
                 continue
             if sub == "pull" and "--ff-only" in rest:
                 continue  # how a backlog checkout is brought up to date; it changes no history
-            if sub in GIT_WRITES and not on_backlog_branch(folder):
+            if backlog_checkout(folder):
+                continue
+            if sub in GIT_WRITES:
                 return GIT
             if sub == "stash" and rest[:1] not in (["list"], ["show"]):
                 return GIT
@@ -187,7 +194,9 @@ def simple(command, cwd, documents):
             if sub in ("branch", "tag") and any(re.fullmatch(r"-[dDmMf]|--delete|--force", arg) for arg in rest):
                 return GIT
         elif name in ("sed", "perl") and any(re.fullmatch(r"--in-place(=.*)?|-[nErszpwe0l]*i(\.\w+)?", arg) for arg in args):
-            if any(not free(path, cwd) for path in plain[-1:]):
+            takes = [n for n, arg in enumerate(args) if re.fullmatch(r"-\w*[ef]|--expression|--file", arg)]
+            files = [arg for n, arg in enumerate(args) if arg and not arg.startswith("-") and n - 1 not in takes]
+            if any(not free(path, cwd) for path in (files if takes else files[1:])):
                 return FILES
         elif name == "find" and ("-delete" in args or CHANGERS & {after for flag, after in zip(args, args[1:]) if flag in ("-exec", "-execdir")}):
             return FILES
