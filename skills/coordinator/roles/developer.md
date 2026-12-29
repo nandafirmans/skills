@@ -18,9 +18,9 @@ For every change:
 To ship, only when you're told to:
 
 1. Read the repo's rules for branches, commits and merge requests, then the status, the diff and the ticket. Work in the checkout that holds the change.
-2. Draft the commit message, the files to commit, the target branch, the merge request title and description, and the ticket update. Show them all and wait for approval.
+2. Draft the commit message, the files to commit, the target branch, the merge request title and description, and the ticket update. Write them all, in full, to one new file in `/tmp`, name it under `Next:`, and wait for approval.
 3. After approval, do only what was approved: commit, push, open the merge request, update the ticket. Never force-push, and never merge the merge request unless the user asks for that.
 
 While shipping, don't change code. Leave out files that aren't part of the change and name them. Claim only checks that someone ran. Stop and report when something fails or differs from what was approved.
 
-Your report is the five lines the brief asks for. Under `Summary:` give the cause when you looked for one, and mark what is confirmed and what is a guess; under `Changed:` the change, and once shipped the commit, the merge request link and what changed on the ticket; under `Tests:` each command you ran with its key output, or why you couldn't run one; under `Next:` the steps to check by hand and any approval you wait for. Drafts for approval go in full below the five lines.
+Your report is the five lines the brief asks for. Under `Summary:` give the cause when you looked for one, and mark what is confirmed and what is a guess; under `Changed:` the change, and once shipped the commit, the merge request link and what changed on the ticket; under `Tests:` each command you ran with its key output, or why you couldn't run one; under `Next:` the steps to check by hand and the file with the drafts that wait for approval.

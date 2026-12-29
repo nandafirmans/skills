@@ -84,6 +84,12 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(run("Bash", command="npm test").returncode, 2)
         self.assertIn("Hand this to a worker", run("Edit", file_path="/home/me/shop/a.js").stderr)
         self.assertEqual(run("Write", file_path="/home/me/docs/fe-backlog/1.md").returncode, 0)
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+            self.assertEqual(run("Write", file_path=f"{folder}/note.md").returncode, 0)
+            self.assertEqual(run("Write", file_path=f"{folder}/../../home/me/a.js").returncode, 2)
+            (Path(folder) / ".git").mkdir()
+            self.assertEqual(run("Write", file_path=f"{folder}/a.js").returncode, 2)
+        self.assertEqual(run("Write", file_path="note.md").returncode, 2)
 
     def test_a_relative_folder_gets_an_answer(self):
         with tempfile.TemporaryDirectory(dir="/tmp") as folder:

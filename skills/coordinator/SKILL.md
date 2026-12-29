@@ -51,7 +51,7 @@ One task is one outcome the user asked for, not one worker: it keeps its id from
 | When | Status | Note |
 |---|---|---|
 | Asked for, not started | `todo` | what it waits for, if anything |
-| A worker is on it; again at each new worker | `doing` | the step in a few words: fixing, in review, testing, shipping |
+| A worker is on it; again at each new worker | `doing` | the step in a few words: fixing, in review, testing, shipping. `--worker` keeps the reserved developer beside the new worker: `"dev-1, rev-1"` |
 | It needs an answer, an approval or a look at the result | `needs-you` | the question in one line, with `--details` and `--option` as below |
 | The user accepts the result, or the developer shipped it | `done` | the outcome, with the merge request if there is one |
 
@@ -104,7 +104,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **One worker, narrow reading.** Put this in every brief, word for word: "Do the whole job yourself, without sub-agents. If it is too big for one agent, stop and report how you would split it. Search before you read, open only the parts that match, and keep each command's output under about 200 lines with a narrower pattern or `head`." A split comes back to you: hand its parts to your own workers, within the limit.
 - **Small change, one worker.** When the change is clear, stays in one or two files, and touches no code that several apps share, no login or permission code and no stored data, one developer does all of it, without a reviewer: finds the cause, fixes it, lints, runs the tests that cover it, and ships after the user's yes. Tell the user that nobody else checked it. If the developer finds that it is larger, go on as for any other change.
 - **Problems go to a developer.** It finds the cause and fixes it, in one conversation. When the user asks only why something happens, brief it to stop after the cause; if they then want the fix, prompt the same developer. An `investigator` never edits: it answers questions, reads, and reruns checks.
-- **The developer ships its own change.** When the user wants it delivered, prompt the developer that made it to ship; it shows its drafts and waits for the user's yes. A change no worker of yours made, or whose developer's conversation is gone, goes to a new developer with a handoff note.
+- **The developer ships its own change.** When the user wants it delivered, prompt the developer that made it to ship. It writes its drafts to a file in `/tmp`: show the user that whole file, not a summary, and pass on their yes. A change no worker of yours made, or whose developer's conversation is gone, goes to a new developer with a handoff note.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Out of usage.** A worker whose last message says it hit a usage limit has not finished. Treat its side as `out` under Usage, whatever `usage.py` says, until the reset time in that message.
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
@@ -164,7 +164,7 @@ Start every worker with the model and effort its job calls for; without them it 
 A small change, as defined under Delegate, skips this section unless the user asks for a check. Any other code change goes developer, reviewer, then the same developer ships it when the user asks to deliver it:
 
 1. **Developer** runs lint and tests and gives each command with its key output, or says why it could not. "Tests pass" without them goes back to it.
-2. **Reviewer** is a new worker of the agent kind that Usage gives, started without edit tools: after `--`, next to its Models arguments, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
+2. **Reviewer** is a free reviewer, or a new one of the agent kind that Usage gives, started without edit tools or MCP servers: after `--`, next to its Models arguments, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob --only-mcp=none` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
 3. **Filter** the findings: drop style and out-of-scope ones, send the rest to the developer.
 4. **Check once:** the same reviewer reads the new diff. Bring what is still open to the user.
 5. **Rerun the checks** when the change is risky (code that several apps share, login or permission code, or stored data) or the user asks: an `investigator` reruns the tests on the reviewed change. Send failures to the developer, then have the same investigator check again.

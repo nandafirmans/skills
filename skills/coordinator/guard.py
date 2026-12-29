@@ -213,8 +213,10 @@ def main():
     if event.get("tool_name") == "Bash":
         what = work(given.get("command", ""), os.path.abspath(event.get("cwd") or "."))
     else:
-        path = (given.get("file_path") or given.get("notebook_path") or given.get("relative_path") or "").lower()
-        what = "" if path.endswith(".md") and "backlog" in path else "edit files"
+        path = given.get("file_path") or given.get("notebook_path") or given.get("relative_path") or ""
+        backlog = path.lower().endswith(".md") and "backlog" in path.lower()
+        scratch = path.startswith("/") and not in_backlog(path) and free(path, "/")
+        what = "" if backlog or scratch else "edit files"
     if what:
         print(f"The coordinator does not {what}. Hand this to a worker. Do not look for another way to run it here.", file=sys.stderr)
         sys.exit(2)
