@@ -8,10 +8,19 @@ from pathlib import Path
 from guard import BUILD, FILES, GIT, work
 
 REPO = "/home/me/shop"
+# How a backlog skill may find or create its checkout.
+SETUP = """C=../docs-repo          # the clone, if any
+B=../shop-backlog  # the user's checkout
+if [ "$(git -C "$C" branch --show-current 2>/dev/null)" = docs/backlog ]; then B=$C; git -C "$B" pull --ff-only
+elif git -C "$B" rev-parse --git-dir >/dev/null 2>&1; then git -C "$B" pull --ff-only
+elif git -C "$C" rev-parse --git-dir >/dev/null 2>&1; then git -C "$C" fetch origin docs/backlog && git -C "$C" worktree add "$B" docs/backlog
+else git clone --branch docs/backlog --single-branch git@host:a/b.git "$B"; fi
+echo "BACKLOG_DIR=$(cd "$B" && pwd)"
+"""
 BLOCKED = {
-    BUILD: ["npm test", "cd web && npm run build", "rtk npm ci", "CI=1 npx jest a.test.js", "timeout 60 yarn test", "python3 -m unittest", "bash -c 'npm test'", "ls | xargs eslint", "ls\nmake", "node --test a.js"],
-    GIT: ["git commit -m x", "git -C src/lib push origin main", "git status && git add .", "rtk git checkout -b x", "git stash", "git branch -D old", "git submodule update --init", "git tag v1", "glab mr merge 4", "gh pr create -t x"],
-    FILES: ["sed -i s/a/b/ src/a.js", "echo hi > src/a.js", "cat > a.txt <<'E'\nx\nE", "rm -rf build", "cp /tmp/a src/a", "echo x | tee src/a", "find . -name x -delete", "perl -pi -e s/a/b/ a", "sed -Ei.bak s/a/b/ a", "find . -name x -exec rm {} \\;", "cd /tmp && echo x > /home/me/a"],
+    BUILD: ["npm test", "cd web && npm run build", "rtk npm ci", "CI=1 npx jest a.test.js", "timeout 60 yarn test", "python3 -m unittest", "bash -c 'npm test'", "ls | xargs eslint", "ls\nmake", "node --test a.js", "npm test # don't stop", "npm test && echo backlog", "bash -lc 'npm test'", "eval 'npm test'", 'echo "$(npm test)"', "echo `npm test`", "bash <<'E'\nnpm test\nE", "bash <<< 'npm test'", "cat <<E\n$(npm test)\nE", "echo $(cat $(npm test))", "npm run backlog"],
+    GIT: ["git commit -m x", "git -C src/lib push origin main", "git status && git add .", "rtk git checkout -b x", "git stash", "git branch -D old", "git submodule update --init", "git tag v1", "glab mr merge 4", "gh pr create -t x", "git commit -m 'docs(backlog): x'", "git add docs/backlog/1.md src/a.js"],
+    FILES: ["sed -i s/a/b/ src/a.js", "echo hi > src/a.js", "cat > a.txt <<'E'\nx\nE", "rm -rf build", "cp /tmp/a src/a", "echo x | tee src/a", "find . -name x -delete", "perl -pi -e s/a/b/ a", "sed -Ei.bak s/a/b/ a", "find . -name x -exec rm {} \\;", "cd /tmp && echo x > /home/me/a", "echo x > $PWD/a.js", "echo x > $OUT", 'echo x > "$(git rev-parse --show-toplevel)/a"', "echo x > /tmp/../home/me/a", "echo x > a-backlog.js/../a.js"],
 }
 ALLOWED = [
     "git status", "git -C src/lib log --oneline -5", "git diff > /tmp/review.diff", "git stash list", "git branch --show-current", "git fetch origin",
@@ -23,7 +32,9 @@ ALLOWED = [
     "python3 ~/.claude/skills/coordinator/task.py add 'Fix; npm test' --note 'a > b' --you x --details y",
     "herdr tab rename \"$HERDR_TAB_ID\" $'\\uf0e8  coordinator'",
     'git -C "$HOME/fe-backlog" commit -m "docs(backlog): x"', "cd ~/x/fe-backlog && npx prettier --write docs/fe-backlog",
-    "# don't stop\nls", "echo it's broken",
+    "# don't stop\nls", "echo it's broken", "ls # it's fine; npm test", "echo a#b", "echo '$(npm test)'", "cat <<'E'\n$(npm test)\nE", "echo x > $TMPDIR/a", "echo x > /tmp/a.$$",
+    "git add docs/backlog/1.md && ls", "cat > docs/backlog/1.md <<'E'\nnpm test\nE", "../shop/node_modules/.bin/prettier --write docs/backlog", "bash -c 'git status'", "echo \"$(git log | head)\"",
+    SETUP,
 ]
 
 
@@ -44,6 +55,13 @@ class GuardTest(unittest.TestCase):
             self.assertEqual(work("echo x > a", folder), "")
             (Path(folder) / ".git").mkdir()
             self.assertEqual(work("echo x > a", folder), FILES)
+
+    def test_a_checkout_on_a_backlog_branch_is_the_backlog(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+            subprocess.run(["git", "init", "-q", "-b", "main", folder], check=True)
+            self.assertEqual(work("git commit -m x", folder), GIT)
+            subprocess.run(["git", "-C", folder, "symbolic-ref", "HEAD", "refs/heads/docs/backlog"], check=True)
+            self.assertEqual(work(f"git -C {folder} commit -m x", REPO), "")
 
     def test_the_hook_answers_claude_code(self):
         def run(tool, **given):
