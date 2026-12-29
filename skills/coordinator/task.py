@@ -4,7 +4,10 @@
 import argparse
 import fcntl
 import hashlib
+import json
 import os
+import re
+import subprocess
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -21,6 +24,7 @@ REMINDER = (
     "First put every request of this message in the task list: a new task, or --you on the task it follows up. "
     "Start each part of your reply with the task or the question it answers."
 )
+FULL = int(os.environ.get("COORDINATOR_FULL") or 120_000)  # tokens from which a coordinator moves to a fresh session
 MOVED = "moved to "  # starts the loaded file of a coordinator that was replaced
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
@@ -75,14 +79,54 @@ def version():
     return hashlib.sha256(SKILL.read_bytes()).hexdigest()
 
 
-def remind(side=None):
-    """Print the reminder for each prompt to a coordinator of kind `side`, and say when usage runs low or the skill has changed since it was read."""
+def context(transcript):
+    """Return how many tokens a Claude Code conversation holds, from its last reply; 0 when that is not known."""
+    try:
+        with open(transcript, "rb") as file:
+            file.seek(max(0, os.path.getsize(transcript) - 4_000_000))  # the end is enough, and these files grow large
+            lines = file.read().splitlines()
+    except (OSError, TypeError):
+        return 0
+    for line in reversed(lines):
+        if b'"usage"' not in line and b'"compact_boundary"' not in line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue  # the first line may be cut
+        if entry.get("subtype") == "compact_boundary":
+            return 0  # the last reply is from before the summary
+        used = (entry.get("message") or {}).get("usage") if entry.get("type") == "assistant" and not entry.get("isSidechain") else None
+        if used:
+            return sum(used.get(name) or 0 for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    return 0
+
+
+def report(name):
+    """Print the end of a worker's screen: its last report when it wrote one, without the padding around it."""
+    result = subprocess.run(["herdr", "agent", "read", name, "--source", "recent-unwrapped", "--lines", "80"], capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(f"could not read {name}: {(result.stderr or result.stdout).strip()[:300]}")
+    lines = [re.sub(r"[─━]{4,}| {3,}", "  ", line).rstrip() for line in result.stdout.splitlines()]
+    lines = [line for line in lines if line.strip()]
+    begins = max((n for n, line in enumerate(lines) if "Summary:" in line), default=0)
+    print(f"[{name}]", *lines[begins:][-30:], sep="\n")
+
+
+def remind(side=None, tokens=0):
+    """Print the reminder for each prompt to a coordinator of kind `side`, and say when usage runs low, the conversation is full or the skill has changed since it was read."""
     known = loaded().read_text() if loaded().exists() else ""
     if known.startswith(MOVED):
         print(f"[coordinator] The coordinator in pane {known.removeprefix(MOVED)} took over from this one. Tell the user to go on there, and do nothing else.")
         return
     print(REMINDER)
     levels, text = usage.lines()
+    if tokens >= FULL and dict(zip(("claude", "omp"), levels)).get(side) != "out":
+        print(
+            f"[context] This conversation holds {tokens // 1000}k tokens, and every step pays for all of them again. Record or answer this message first. "
+            "Then, when none of your tasks is `needs-you`, do nothing else but Move the coordinator, under Usage in the coordinator skill, to a new one of your own kind: it does the work. "
+            "While one is `needs-you`, go on as usual."
+        )
     if "low" in levels or "out" in levels:
         own = dict(zip(("claude", "omp"), levels))
         move = own.pop(side, None) == "out" and "out" not in own.values()
@@ -129,14 +173,27 @@ def main():
         command.add_argument("--worker", help="herdr agent name of the worker on it")
     start = commands.add_parser("start", help="note that this pane read the current skill, then print the list")
     start.add_argument("--from", dest="old", metavar="PANE", help="take over the open tasks of the coordinator in that pane")
-    commands.add_parser("remind", help="print the reminder that the hook adds to each prompt").add_argument("side", nargs="?", choices=("claude", "omp"))
+    reminder = commands.add_parser("remind", help="print the reminder that the hook adds to each prompt; for claude, the hook's input comes on stdin")
+    reminder.add_argument("side", nargs="?", choices=("claude", "omp"))
+    reminder.add_argument("--context", type=int, default=0, help="tokens in the conversation, for omp")
+    commands.add_parser("report", help="print the last report of each worker named").add_argument("workers", nargs="+")
     show = commands.add_parser("list", help="print open tasks and those done in the last 7 days")
     show.add_argument("--all", action="store_true", help="include older done tasks")
     commands.add_parser("show", help="print one task in full").add_argument("id")
     args = parser.parse_args()
 
     if args.command == "remind":
-        return remind(args.side)
+        tokens = args.context
+        if args.side == "claude" and not sys.stdin.isatty():
+            try:
+                tokens = context(json.load(sys.stdin).get("transcript_path"))
+            except (ValueError, AttributeError):
+                pass
+        return remind(args.side, tokens)
+    if args.command == "report":
+        for name in args.workers:
+            report(name)
+        return
     if args.command == "start":
         loaded().parent.mkdir(parents=True, exist_ok=True)
         if args.old and args.old != os.environ.get("HERDR_PANE_ID"):

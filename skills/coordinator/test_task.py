@@ -18,7 +18,7 @@ class TaskTest(unittest.TestCase):
         self.env = os.environ | {"COORDINATOR_TASKS": str(self.file), "HERDR_PANE_ID": "w1:p1", "COORDINATOR_USAGE": str(self.file.with_name("usage.json")), "PATH": folder.name}
 
     def run_task(self, *args):
-        return subprocess.run([sys.executable, "-B", SCRIPT, *args], env=self.env, capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-B", SCRIPT, *args], env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
     def test_add_change_and_list(self):
         self.assertEqual(self.run_task("list").stdout, "")
@@ -54,6 +54,17 @@ class TaskTest(unittest.TestCase):
         self.file.write_text("| 4 | todo | Old row | n | dev-1 | w1:p1 | 2026-12-28 17:10 |\n")
         self.run_task("set", "4", "--details", DETAILS)
         self.assertIn("details: For: Fix the issue", self.run_task("show", "4").stdout)
+
+    def test_report_prints_the_last_report_only(self):
+        screen = "Summary: from the brief\n" + "work\n" * 9 + f"\n● Summary: fixed{' ' * 90}\n  Next: none\n{'─' * 200}\n"
+        stub = self.file.parent.parent / "herdr"
+        stub.write_text(f"#!/bin/sh\n[ $3 = gone ] && echo no agent >&2 && exit 1\nprintf '%s' '{screen}'\n")
+        stub.chmod(0o755)
+        self.assertEqual(self.run_task("report", "dev-1").stdout, "[dev-1]\n● Summary: fixed\n  Next: none\n")
+        stub.write_text("#!/bin/sh\nprintf 'line %s\\n' " + " ".join(map(str, range(70))) + "\n")
+        self.assertEqual(self.run_task("report", "dev-1").stdout.splitlines()[1:], [f"line {n}" for n in range(40, 70)])
+        stub.write_text("#!/bin/sh\necho no agent >&2\nexit 1\n")
+        self.assertIn("could not read gone: no agent", self.run_task("report", "gone").stderr)
 
     def test_every_task_needs_details(self):
         self.assertNotEqual(self.run_task("add", "Bare").returncode, 0)

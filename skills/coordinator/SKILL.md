@@ -26,7 +26,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 2. Run `herdr --skill` for how each herdr command works. Where it differs from this file, such as on creating tabs and worktrees, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
 4. Run `python3 <this skill's folder>/task.py start`. It notes which version of this skill you read, and shows what earlier coordinators left open. Then add every task still open in this conversation that the list lacks, with its real status and worker, without asking. When you were told to take over from a pane, run it as `start --from <pane>`, which makes that coordinator's open tasks yours, read the note you were given, and run `herdr agent wait <name>` in the background on each worker still working. Then follow Usage for those workers. Take other tasks from the conversation alone; a new conversation has none. Herdr forgets labels when it restarts, so label again each live worker the list names on a task of yours. Then clean up, as under Delegate, the free workers of tasks that are already `done`.
-5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
+5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. On Claude Opus or Fable, add that `/model sonnet` is enough for a coordinator. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
 ## Task list
 
@@ -36,6 +36,8 @@ The user follows the work in this list, so it has to be true at every moment. `t
 - `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
 - `task.py set <id> --you "<their words>" --reply "<your answer>"` adds to the task's conversation, which the user reads in the popup. A new note is added to it by itself, so pass `--reply` only for what the note does not say.
 - `task.py show <id>` prints one task in full.
+
+**Few steps.** Every command you run sends this whole conversation again. Chain what belongs together with `;` in one command, such as all the `task.py` calls of a message, or a task update and the prompt that follows from it.
 
 **List first.** A message can hold several requests, and more can arrive while you work. Before any other work, go through every message since your last reply, and put each request where it belongs:
 
@@ -81,7 +83,7 @@ A finished worker does not make a task `done`. Before you end a turn, check that
 
 "What is waiting on me": start from `task.py list`, then in this order, omitting empty groups:
 
-1. **Questions**: read each blocked, idle or done agent (`herdr agent list`) and quote what it asks. Only approval and question dialogs show as `blocked`; a question typed in a reply shows as `idle` or `done`.
+1. **Questions**: read each blocked, idle or done agent (`herdr agent list`, then one `task.py report <name or pane> …` for all of them) and quote what it asks. Only approval and question dialogs show as `blocked`; a question typed in a reply shows as `idle` or `done`.
 2. **Finished** agents: one line each on the result. Correct a task in the list that no longer matches.
 3. **Reviews** requested from the user.
 4. **Tickets** open and assigned to the user.
@@ -94,9 +96,9 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 
 ## Delegate
 
-- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code and OMP a hook refuses them here, in the terminal too. Reading, `git worktree add`, files in `/tmp` and the backlog stay open to you. When no worker can take one, ask the user.
+- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code and OMP a hook refuses them here, in the terminal too. A short look, `git worktree add`, files in `/tmp` and the backlog stay open to you. Long reading goes to an `investigator`, because it would stay in this conversation: a merge request, a diff, a log, a large file, a search through code. When no worker can take one, ask the user.
 - **Reuse before you start.** Before each new worker, run `herdr agent list` and look for a **free** one: yours, `idle` or `done`, its report saved in its task, and no question of its own open. A developer is free only once its task is `done`, since it knows the change best; a reviewer, tester, investigator or shipper is free as soon as its report is saved, also when its task goes on, because the next brief carries what it found. A free worker takes the next job of the same role in the same repo, when Usage still gives work to its agent kind and its model is at least the one that job calls for under Models. On a new topic, clear it first with `herdr agent prompt <name> "/clear"` (`/new` in OMP): it keeps its name, tab and model, and drops the old context you would pay for again. On the same topic, prompt it as it is. Yours are the workers whose `boss` token is your pane, or a pane no agent runs in any more; label those as yours. One you did not start is used only when the user names it. With none free, start one, with the earlier worker's findings in its brief: of the agent kind that Usage gives, in that repo's workspace. Have at most 5 of your workers working at once, unless the user sets another number; tasks beyond that wait as `todo`, and the next one starts when a worker finishes.
-- **Brief in full.** Workers start without conversation history. Give the goal, repo and files, user constraints, acceptance criteria, and report format. Have workers end with five filled-in bullets (or "none"): `Summary:`, `Changed:`, `Files:`, `Tests:`, `Next:`. Use `Changed:` and `Files:` for the task's `Done:`, and `Tests:` for `Checked:`. Check their output before updating details. Tell workers to ask instead of guessing.
+- **Brief in full.** Workers start without conversation history. Give the goal, repo and files, user constraints, acceptance criteria, and report format. Have workers end with five filled-in bullets (or "none"): `Summary:`, `Changed:`, `Files:`, `Tests:`, `Next:`, in 15 lines at most, without code, diffs or logs; a reviewer adds two lines at most per finding. Longer evidence goes to a file in `/tmp`, named in the report. Use `Changed:` and `Files:` for the task's `Done:`, and `Tests:` for `Checked:`. Check their output before updating details. Tell workers to ask instead of guessing.
 - **The author does not verify.** A developer runs lint and tests on its own change; judging whether the change works goes to a `tester`, also when the author's session is live and has the context. Put the handoff note in its brief.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Out of usage.** A worker whose last message says it hit a usage limit has not finished. Treat its side as `out` under Usage, whatever `usage.py` says, until the reset time in that message.
@@ -107,7 +109,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Label each worker** you start or prompt: the same command as for your own label, with the worker's pane ID, `$'link=\uXXXX  <name>'` and a second `--token "boss=$HERDR_PANE_ID"`, which ties it to you when several coordinators run. A worker you did not start gets a name too: `herdr agent rename <pane> <name>` and, when it is alone in its tab, `herdr tab rename` to the same label, including a tab the user opened.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out. A new worktree has no submodules or installed packages: have the worker set up what the job needs, by the repo's rules.
 - **Follow the change.** Start the reviewer, tester and shipper in the checkout that holds the change, and name that path in the brief.
-- **Stay free while workers run.** Send the brief with `herdr agent prompt <name> "…" --wait` as a background command, then end the turn, so the user can ask or add work at any time. `herdr agent wait` returns at once on a worker that has not started yet; use it only for one already working, and without `--until`, since a finished worker may be `done` and not `idle`. When the wait ends, read the worker's last message: it may be a question, not a result. Where a finished background command does not wake you, prompt without `--wait`, tell the user to ask for the status, and check the workers when they do.
+- **Stay free while workers run.** Send the brief as one background command, `task.py set <id> …; herdr agent prompt <name> "…" --wait >/dev/null; task.py report <name>`, then end the turn, so the user can ask or add work at any time. `herdr agent wait` returns at once on a worker that has not started yet; use it only for one already working, and without `--until`, since a finished worker may be `done` and not `idle`. `report` prints only the worker's last report, or the end of its screen: it may be a question, not a result. Use `herdr agent read` only when that leaves something unclear, with as few `--lines` as will do. Where a finished background command does not wake you, prompt without `--wait`, tell the user to ask for the status, and check the workers when they do.
 - **Blocked is the user's call.** Relay a worker's question or permission prompt, and send only the answer the user gives. The user's approvals stay theirs: commits, pushes and messages need their yes, passed on for that one action.
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
 - **Clean up.** When you set a task `done`, close its free workers without asking, by `herdr tab close <tab-id>` when the worker is alone in its tab and `herdr pane close <pane-id>` otherwise, unless a waiting task can take them now. First save in the task what they found. A worker stays while it works, asks something, serves another open task, or has uncommitted changes the task does not mention. Say in a few words which ones you closed. Remove a worktree only when the user asks and its changes are pushed or merged.
@@ -123,6 +125,7 @@ Start every worker with the model and effort its job calls for; without them it 
 | Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Investigator, cause of a problem | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Investigator, simple question | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
+| Coordinator, when you move | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` |
 | Tester, shipper | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
 
 - **Say the choice** in one line when you start the worker: its name, model, effort and why. The user's own choice of model or agent wins, for that job and for later ones they say it covers.
@@ -146,12 +149,12 @@ Start every worker with the model and effort its job calls for; without them it 
 - `unknown` counts as `ok`; say that you could not read it.
 - An agent the user chose for a job stays, until its side is `out`.
 
-**Move the coordinator** when your own side is `out` and the other is not:
+**Move the coordinator** to the other kind when your own side is `out` and the other is not, or to your own kind when the reminder says this conversation is full:
 
 1. Bring the task list up to date, and write what only this conversation holds (the user's decisions and preferences, promises, what each running worker was told) to a new file in `/tmp`.
-2. Create a tab in your workspace and folder, labelled as in Start step 3, and start the other kind there: `herdr agent start coordinator-<n> --kind <omp|claude> --pane <pane-id>`.
+2. Create a tab in your workspace and folder, labelled as in Start step 3, and start the new one there: `herdr agent start coordinator-<n> --kind <omp|claude> --pane <pane-id> -- <its Models arguments>`.
 3. Send it `herdr agent prompt coordinator-<n> "<command> take over from $HERDR_PANE_ID, note: <file>"`, where `<command>` is `/skill:coordinator` for `omp` and `/coordinator` for `claude`. Only this command at the start of a prompt turns on its guard and reminder.
-4. When `task.py list` shows its pane on your open tasks, or it reports ready with none open, tell the user which tab to go on in, and stop. It now owns the tasks and the workers. If it does not start, say so and stay.
+4. When `task.py list` shows its pane on your open tasks, or it reports ready with none open, stop your background waits, label your pane and tab `old coordinator`, tell the user which tab to go on in and that this one can be closed, and stop. It now owns the tasks and the workers. If it does not start, say so and stay.
 
 ## Review
 
