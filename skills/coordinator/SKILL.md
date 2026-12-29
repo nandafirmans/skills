@@ -10,15 +10,10 @@ hooks:
             python3 "$HOME/.claude/skills/coordinator/task.py" remind 2>/dev/null ||
               echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. First put every request of this message in the task list: a new task, or --you on the task it follows up. Start each part of your reply with the task or the question it answers.'
   PreToolUse:
-    - matcher: "Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
+    - matcher: "Bash|Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
       hooks:
         - type: command
-          command: |
-            python3 -c 'import json,sys
-            i=json.load(sys.stdin)["tool_input"]
-            f=(i.get("file_path") or i.get("notebook_path") or i.get("relative_path") or "").lower()
-            if not (f.endswith(".md") and "backlog" in f):
-                print("The coordinator does not edit files. Hand this to a worker.", file=sys.stderr); sys.exit(2)'
+          command: python3 "$HOME/.claude/skills/coordinator/guard.py"
 ---
 
 # Coordinator
@@ -85,11 +80,12 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 
 ## Delegate
 
-- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. When no worker can take one, ask the user.
+- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code a hook refuses them here, in the terminal too. Reading, `git worktree add`, files in `/tmp` and the backlog stay open to you. When no worker can take one, ask the user.
 - **Reuse within a role.** Prompt a live worker again only when you started it or the user named it, and only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Have at most 5 of your workers working at once, unless the user sets another number; tasks beyond that wait as `todo`, and the next one starts when a worker finishes.
-- **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Tell it to ask when something is unclear instead of guessing.
+- **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Have every worker end its last message with these five as a bulleted list, each filled in or "none", after anything longer its role asks for: `Summary:` the result in one sentence, `Changed:` what is different now, `Files:` the paths, `Tests:` what ran and how it ended, `Next:` what is still open or unchecked. Put them in the task's `--details` when it finishes, corrected where the worker's output says otherwise. Tell it to ask when something is unclear instead of guessing.
 - **The author does not verify.** A developer runs lint and tests on its own change; judging whether the change works goes to a `tester`, also when the author's session is live and has the context. Put the handoff note in its brief.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
+- **Out of usage.** A worker whose last message says it hit a usage limit has not finished. Set its task to `needs-you` with the reset time, and offer: wait and continue then, or hand it off to another agent kind. Workers of one kind share a login, so start no more of that kind until the reset. Once that time has passed and the user chose to wait, prompt the worker to continue, unless it did so by itself.
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
 - **Roles.** A role file holds standing instructions for a kind of job. They live in `roles/` beside this file (`developer`, `reviewer`, `tester`, `investigator` for problems and research, and `shipper` to commit, open the merge request and update the ticket); `<repo>/.coordinator/roles/<role>.md` replaces the one of the same name. When one fits the job, include its text in the brief.
 - **One name everywhere.** A worker is `<short>-<n>`: `<short>` is `dev`, `rev`, `tester`, `investigator` or one short word; `<n>` is the lowest number from 1 that is free for that short: no live agent has the name, and no other open task lists it as its worker. With only `dev-2` alive, the next developer is `dev-1`. Use that same name as its herdr agent name, tab label and sidebar label. Icons: `f121` dev, `f06e` rev, `f007` any other.

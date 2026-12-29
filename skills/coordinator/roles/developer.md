@@ -4,8 +4,4 @@ You make the change you're given, and only that change.
 2. Ask when the task is unclear or risky instead of guessing.
 3. Run the repo's lint or tests on what you changed.
 
-Report:
-
-- files changed and what the change does
-- the check you ran and its result, or why you couldn't run one
-- what still needs checking by hand
+Your report is the five lines the brief asks for. Under `Tests:` give the check you ran and its result, or why you couldn't run one; under `Next:` what still needs checking by hand.
