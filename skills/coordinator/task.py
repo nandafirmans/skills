@@ -168,8 +168,8 @@ def remind(side=None, tokens=0):
     if side == "claude" and tokens >= FULL and levels[0] != "out":  # OMP compacts its own conversation
         print(
             f"[context] This conversation holds {tokens // 1000}k tokens, and every step pays for all of them again. Record or answer this message first. "
-            "Then, when none of your tasks is `needs-you`, do nothing else but Move the coordinator, under Usage in the coordinator skill, to a new one of your own kind: it does the work. "
-            "While one is `needs-you`, go on as usual."
+            "Then do nothing else but Move the coordinator, under Usage in the coordinator skill, to a new one of your own kind: it does the work. "
+            "Tasks that are `needs-you` move along, so do not wait for their answers."
         )
     if "low" in levels or "out" in levels:
         own = dict(zip(("claude", "omp"), levels))
