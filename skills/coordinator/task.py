@@ -9,11 +9,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 FILE = Path(os.environ.get("COORDINATOR_TASKS") or Path.home() / ".local/state/coordinator/tasks.md")
-FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options"]
+FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options", "log"]
 SKILL = Path(__file__).resolve().with_name("SKILL.md")
 REMINDER = (
     "[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. "
-    "Keep the task list current."
+    "First put every request of this message in the task list: a new task, or --you on the task it follows up. "
+    "Start each part of your reply with the task or the question it answers."
 )
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
@@ -29,7 +30,7 @@ def load():
     if not FILE.exists():
         return []
     rows = [cells(line) for line in FILE.read_text().splitlines() if line.startswith("|")]
-    # Rows written before details and options existed are shorter.
+    # Rows written before details, options and the log existed are shorter.
     return [dict.fromkeys(FIELDS, "") | dict(zip(FIELDS, row)) for row in rows if 7 <= len(row) <= len(FIELDS) and row[0].isdigit()]
 
 
@@ -75,6 +76,8 @@ def main():
         command.add_argument("--note", help="one line: what is happening now, or what is needed from the user")
         command.add_argument("--details", help="the full story for the user, in several lines; every task needs it")
         command.add_argument("--option", action="append", help="one answer the user can pick; repeat it, recommended one first")
+        command.add_argument("--you", action="append", required=command is add, help="what the user said about this task, in their words")
+        command.add_argument("--reply", help="what you answered them; without it, a new note is logged")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
     commands.add_parser("start", help="note that this pane read the current skill, then print the list")
     commands.add_parser("remind", help="print the reminder that the hook adds to each prompt")
@@ -114,6 +117,7 @@ def main():
             task = next((t for t in tasks if t["id"] == args.id), None)
             if not task:
                 parser.error(f"no task {args.id}")
+        before = task["note"]
         if args.status == "needs-you" and task["status"] != "needs-you" and not args.details:
             parser.error("needs-you requires --details: the user answers from the popup, without this conversation")
         if args.status or args.note:
@@ -128,8 +132,14 @@ def main():
             task["options"] = BREAK.join(clean(option).replace(BREAK, " ") for option in args.option)
         if not task["details"]:
             parser.error("this task has no --details yet: say what it is for, what is done, and what is next")
+        said = [("You", words) for words in args.you or []]
+        reply = args.reply or (task["note"] if task["note"] != before else "")
+        said += [("Coordinator", reply)] if reply else []
+        now = datetime.now().strftime(TIME)
+        lines = [f"{now} {who}: {clean(words).replace(BREAK, ' ')}" for who, words in said]
+        task["log"] = BREAK.join(filter(None, [task["log"], *lines]))
         task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
-        task["updated"] = datetime.now().strftime(TIME)
+        task["updated"] = now
         save(tasks)
     print(" | ".join(task[field] for field in FIELDS[:7]))
 

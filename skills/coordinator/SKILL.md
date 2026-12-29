@@ -8,7 +8,7 @@ hooks:
         - type: command
           command: |
             python3 "$HOME/.claude/skills/coordinator/task.py" remind 2>/dev/null ||
-              echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. Keep the task list current.'
+              echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. First put every request of this message in the task list: a new task, or --you on the task it follows up. Start each part of your reply with the task or the question it answers.'
   PreToolUse:
     - matcher: "Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
       hooks:
@@ -37,9 +37,17 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 The user follows the work in this list, so it has to be true at every moment. `task.py` beside this file is the only way to change it:
 
-- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>" --details "<the full story>"` prints the task's id first.
+- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>" --details "<the full story>" --you "<the request>"` prints the task's id first.
 - `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
+- `task.py set <id> --you "<their words>" --reply "<your answer>"` adds to the task's conversation, which the user reads in the popup. A new note is added to it by itself, so pass `--reply` only for what the note does not say.
 - `task.py show <id>` prints one task in full.
+
+**List first.** A message can hold several requests, and more can arrive while you work. Before any other work, go through every message since your last reply, and put each request where it belongs:
+
+- A new outcome is a new task, also when it has to wait: `todo`, with what it waits for.
+- A follow-up, an answer, a change of mind or a question about a task goes on that task with `--you`, close to the user's words. Then pass it to the worker if it changes the work. A task the user drops is `done`, with the note "dropped by you".
+- A follow-up that could fit several tasks is not yours to place, even when one seems likelier: add it as its own `needs-you` task, "Which task: <their words>", with an option for each task it fits and one for a new task. Go on with the rest. Once they answer, put it on that task with `--you` and set the question `done`.
+- A question about no task gets its answer in the chat only.
 
 One task is one outcome the user asked for, not one worker: it keeps its id from developer to shipper. Questions you answer yourself are not tasks, nor are ideas already filed in a backlog. Update it in the same turn as the change it records:
 
@@ -105,5 +113,7 @@ A code change goes developer, reviewer, tester when behavior changed, then shipp
 5. **Tester** checks the reviewed change. Send failures to the developer, then have the same tester check again.
 
 ## Report
+
+The user has several things open and reads your reply later, so each part says what it answers. Start it with **Task <id> · <title>**, adding "(new)" or "(follow-up)" for what you just listed, or with their question quoted: **You asked: "<their words>"**. Every request and question since your last reply gets its own part, even if it is one line. Do the same when a worker finishes long after the request.
 
 Lead with what needs a decision, then results, then what is still running. Say a task is done only after reading the worker's output.

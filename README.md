@@ -76,7 +76,7 @@ Inspired by [Lauren Tan’s interview on Syntax](https://www.youtube.com/watch?v
 
 Run `/coordinator` in an agent inside a herdr pane. It hands tasks to worker agents, and shows blocked and finished agents, review requests and open tickets when you ask.
 
-- **Task list:** it keeps every task, its step and its worker in `~/.local/state/coordinator/tasks.md`, so a new session knows what is open. Each task carries the full story, and one that needs you has answers to pick from. In Claude Code, a running coordinator reloads the skill by itself after an update. The [herdr popup](https://github.com/nandafirmans/herdr-plugins) shows it.
+- **Task list:** it keeps every task, its step and its worker in `~/.local/state/coordinator/tasks.md`, so a new session knows what is open. Each task carries the full story and its own conversation, and one that needs you has answers to pick from. In Claude Code, a running coordinator reloads the skill by itself after an update. The [herdr popup](https://github.com/nandafirmans/herdr-plugins) shows it.
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
 - **Review:** non-trivial code changes get a second, read-only agent before you see them.
 - **Backlog:** ideas are filed with whichever backlog skill the session has, without starting work.
