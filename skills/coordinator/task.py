@@ -80,7 +80,7 @@ def version():
 
 
 def context(transcript):
-    """Return how many tokens a Claude Code conversation holds, from its last reply; 0 when that is not known."""
+    """Return how many tokens a Claude Code or OMP conversation holds, from its last reply; 0 when that is not known."""
     try:
         with open(transcript, "rb") as file:
             file.seek(max(0, os.path.getsize(transcript) - 4_000_000))  # the end is enough, and these files grow large
@@ -96,10 +96,47 @@ def context(transcript):
             continue  # the first line may be cut
         if entry.get("subtype") == "compact_boundary":
             return 0  # the last reply is from before the summary
-        used = (entry.get("message") or {}).get("usage") if entry.get("type") == "assistant" and not entry.get("isSidechain") else None
+        message = entry.get("message") or {}
+        used = message.get("usage") if "assistant" in (entry.get("type"), message.get("role")) and not entry.get("isSidechain") else None
         if used:
-            return sum(used.get(name) or 0 for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+            return sum(used.get(name) or 0 for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "input", "cacheRead", "cacheWrite"))
     return 0
+
+
+def keep(name):
+    """Note a worker's conversation under the open task it is on, so that a follow-up can go on in it."""
+    tasks = [task for task in load() if task["status"] != "done" and name in re.split(r"[\s,]+", task["worker"])]
+    result = subprocess.run(["herdr", "agent", "get", name], capture_output=True, text=True)
+    try:
+        agent = json.loads(result.stdout)["result"]["agent"]
+        line = "\t".join([name, agent["agent"], agent["agent_session"]["value"], agent["cwd"]])
+    except (ValueError, KeyError, TypeError):
+        return  # an agent without a conversation herdr knows
+    if tasks:
+        file = sessions(max(tasks, key=lambda task: (task["updated"], int(task["id"])))["id"])
+        file.parent.mkdir(parents=True, exist_ok=True)
+        others = [old for old in file.read_text().splitlines() if old.split("\t")[2] != line.split("\t")[2]] if file.exists() else []
+        file.write_text("\n".join([*others, line]) + "\n")
+
+
+def sessions(task_id):
+    """Return the file with the conversations of the workers a task has had."""
+    return FILE.parent / "sessions" / task_id
+
+
+def resumable(task_id):
+    """Say for each worker a task has had how to reopen its conversation, or why to start a new one."""
+    file = sessions(task_id)
+    for line in file.read_text().splitlines() if file.exists() else []:
+        name, side, session, cwd = line.split("\t")
+        path = session if session.startswith("/") else next((Path.home() / ".claude/projects").glob(f"*/{session}.jsonl"), "")
+        tokens = context(path)
+        if not Path(cwd).is_dir() or not tokens:
+            yield f"{name}: gone, start a new worker"
+        elif tokens >= FULL:
+            yield f"{name}: too long ({tokens // 1000}k tokens), start a new worker"
+        else:
+            yield f"{name}: {side} --resume={session} in {cwd} ({tokens // 1000}k tokens)"
 
 
 def report(name):
@@ -111,6 +148,7 @@ def report(name):
     lines = [line for line in lines if line.strip()]
     begins = max((n for n, line in enumerate(lines) if "Summary:" in line), default=0)
     print(f"[{name}]", *lines[begins:][-30:], sep="\n")
+    keep(name)
 
 
 def remind(side=None, tokens=0):
@@ -212,6 +250,8 @@ def main():
         task = next((t for t in load() if t["id"] == args.id), None) or parser.error(f"no task {args.id}")
         for field in FIELDS:
             print(f"{field}: {task[field].replace(BREAK, chr(10) + '  ')}")
+        if earlier := list(resumable(task["id"])):
+            print("conversations:", *earlier, sep="\n  ")
         return
 
     with locked():

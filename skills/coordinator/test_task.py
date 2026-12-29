@@ -66,6 +66,25 @@ class TaskTest(unittest.TestCase):
         stub.write_text("#!/bin/sh\necho no agent >&2\nexit 1\n")
         self.assertIn("could not read gone: no agent", self.run_task("report", "gone").stderr)
 
+    def test_a_task_keeps_its_workers_conversations(self):
+        folder = self.file.parent.parent
+        log = folder / "omp.jsonl"
+        log.write_text('{"type":"message","message":{"role":"assistant","usage":{"input":4000,"cacheRead":50000,"cacheWrite":0}}}\n')
+        agent = '{"result":{"agent":{"agent":"omp","agent_session":{"value":"%s"},"cwd":"%s"}}}' % (log, folder)
+        stub = folder / "herdr"
+        stub.write_text(f"#!/bin/sh\n[ $2 = get ] && echo '{agent}' || echo Summary: fixed\n")
+        stub.chmod(0o755)
+        for name in ("Old", "New"):
+            self.run_task("add", name, "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("report", "dev-1")
+        self.run_task("report", "dev-1")
+        self.assertTrue(self.run_task("show", "2").stdout.endswith(f"conversations:\n  dev-1: omp --resume={log} in {folder} (54k tokens)\n"))
+        self.assertNotIn("conversations:", self.run_task("show", "1").stdout)
+        self.env["COORDINATOR_FULL"] = "50000"
+        self.assertIn("too long (54k tokens)", self.run_task("show", "2").stdout)
+        log.unlink()
+        self.assertIn("dev-1: gone", self.run_task("show", "2").stdout)
+
     def test_every_task_needs_details(self):
         self.assertNotEqual(self.run_task("add", "Bare").returncode, 0)
         self.assertEqual(self.run_task("list").stdout, "")
