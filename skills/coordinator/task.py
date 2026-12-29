@@ -28,7 +28,7 @@ FULL = int(os.environ.get("COORDINATOR_FULL") or 120_000)  # tokens from which a
 MOVED = "moved to "  # starts the loaded file of a coordinator that was replaced
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
-STATUSES = ["needs-you", "doing", "todo", "done"]
+STATUSES = ["needs-you", "doing", "queued", "todo", "done"]
 TIME = "%Y-%m-%d %H:%M"
 DETAIL_LABELS = ("For", "Done", "Checked", "Next")
 DECISION_LABELS = ("For", "Done", "Needed from you", "After that")
@@ -104,7 +104,7 @@ def context(transcript):
 
 
 def keep(name):
-    """Note a worker's conversation under the open task it is on, so that a follow-up can go on in it."""
+    """Note a worker's conversation under each open task it is on, so that a follow-up can go on in it."""
     tasks = [task for task in load() if task["status"] != "done" and name in re.split(r"[\s,]+", task["worker"])]
     result = subprocess.run(["herdr", "agent", "get", name], capture_output=True, text=True)
     try:
@@ -112,8 +112,8 @@ def keep(name):
         line = "\t".join([name, agent["agent"], agent["agent_session"]["value"], agent["cwd"]])
     except (ValueError, KeyError, TypeError):
         return  # an agent without a conversation herdr knows
-    if tasks:
-        file = sessions(max(tasks, key=lambda task: (task["updated"], int(task["id"])))["id"])
+    for task in tasks:
+        file = sessions(task["id"])
         file.parent.mkdir(parents=True, exist_ok=True)
         others = [old for old in file.read_text().splitlines() if old.split("\t")[2] != line.split("\t")[2]] if file.exists() else []
         file.write_text("\n".join([*others, line]) + "\n")

@@ -49,6 +49,11 @@ class TaskTest(unittest.TestCase):
         self.run_task("set", "1", "--status", "doing")
         self.assertNotIn("Push a | b", self.run_task("show", "1").stdout)
 
+    def test_queued_tasks_are_listed_between_running_and_later_ones(self):
+        for status in ("todo", "queued", "doing"):
+            self.run_task("add", status, "--status", status, "--details", DETAILS, "--you", "do it")
+        self.assertEqual([line.split(" | ")[1] for line in self.run_task("list").stdout.splitlines()], ["doing", "queued", "todo"])
+
     def test_rows_from_before_details_still_load(self):
         self.file.parent.mkdir()
         self.file.write_text("| 4 | todo | Old row | n | dev-1 | w1:p1 | 2026-12-28 17:10 |\n")
@@ -82,12 +87,14 @@ class TaskTest(unittest.TestCase):
         stub = folder / "herdr"
         stub.write_text(f"#!/bin/sh\n[ $2 = get ] && echo '{agent}' || echo Summary: fixed\n")
         stub.chmod(0o755)
-        for name in ("Old", "New"):
-            self.run_task("add", name, "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        for name in ("Label", "Price"):  # one brief can hold several related tasks
+            self.run_task("add", name, "--worker", "dev-1, rev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Closed", "--status", "done", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
         self.run_task("report", "dev-1")
         self.run_task("report", "dev-1")
-        self.assertTrue(self.run_task("show", "2").stdout.endswith(f"conversations:\n  dev-1: omp --resume={log} in {folder} (54k tokens)\n"))
-        self.assertNotIn("conversations:", self.run_task("show", "1").stdout)
+        for number in ("1", "2"):
+            self.assertTrue(self.run_task("show", number).stdout.endswith(f"conversations:\n  dev-1: omp --resume={log} in {folder} (54k tokens)\n"))
+        self.assertNotIn("conversations:", self.run_task("show", "3").stdout)
         self.env["COORDINATOR_FULL"] = "50000"
         self.assertIn("too long (54k tokens)", self.run_task("show", "2").stdout)
         log.unlink()
