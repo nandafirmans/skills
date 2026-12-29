@@ -3,12 +3,18 @@
 
 import argparse
 import fcntl
+import hashlib
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
 FILE = Path(os.environ.get("COORDINATOR_TASKS") or Path.home() / ".local/state/coordinator/tasks.md")
 FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options"]
+SKILL = Path(__file__).resolve().with_name("SKILL.md")
+REMINDER = (
+    "[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. "
+    "Keep the task list current."
+)
 BREAK = "<br>"  # a line break inside a table cell
 STATUSES = ["needs-you", "doing", "todo", "done"]
 TIME = "%Y-%m-%d %H:%M"
@@ -39,6 +45,22 @@ def save(tasks):
     draft.replace(FILE)
 
 
+def loaded():
+    """Return the file noting which version of the skill this pane's coordinator has read."""
+    return FILE.parent / "loaded" / os.environ.get("HERDR_PANE_ID", "none").replace("/", "_")
+
+
+def version():
+    return hashlib.sha256(SKILL.read_bytes()).hexdigest()
+
+
+def remind():
+    """Print the reminder for each prompt, and say when the skill has changed since it was read."""
+    print(REMINDER)
+    if loaded().exists() and loaded().read_text() != version():
+        print(f"The coordinator skill was updated after you read it. First read {SKILL} in full, run `python3 {Path(__file__).resolve()} start`, follow the new version from now on, and tell the user in one line that you reloaded it.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -50,13 +72,22 @@ def main():
     for command in (add, change):
         command.add_argument("--status", choices=STATUSES)
         command.add_argument("--note", help="one line: what is happening now, or what is needed from the user")
-        command.add_argument("--details", help="the full story for the user, in several lines; required for needs-you")
+        command.add_argument("--details", help="the full story for the user, in several lines; every task needs it")
         command.add_argument("--option", action="append", help="one answer the user can pick; repeat it, recommended one first")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
+    commands.add_parser("start", help="note that this pane read the current skill, then print the list")
+    commands.add_parser("remind", help="print the reminder that the hook adds to each prompt")
     show = commands.add_parser("list", help="print open tasks and those done in the last 7 days")
     show.add_argument("--all", action="store_true", help="include older done tasks")
     commands.add_parser("show", help="print one task in full").add_argument("id")
     args = parser.parse_args()
+
+    if args.command == "remind":
+        return remind()
+    if args.command == "start":
+        loaded().parent.mkdir(parents=True, exist_ok=True)
+        loaded().write_text(version())
+        args = parser.parse_args(["list"])
 
     if args.command == "list":
         week = (datetime.now() - timedelta(days=7)).strftime(TIME)
@@ -94,6 +125,8 @@ def main():
             task["details"] = clean(args.details)
         if args.option:
             task["options"] = BREAK.join(clean(option).replace(BREAK, " ") for option in args.option)
+        if not task["details"]:
+            parser.error("this task has no --details yet: say what it is for, what is done, and what is next")
         task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
         task["updated"] = datetime.now().strftime(TIME)
         save(tasks)

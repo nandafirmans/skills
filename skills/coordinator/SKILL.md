@@ -6,7 +6,9 @@ hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
-          command: "echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. Keep the task list current.'"
+          command: |
+            python3 "$HOME/.claude/skills/coordinator/task.py" remind 2>/dev/null ||
+              echo '[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. Keep the task list current.'
   PreToolUse:
     - matcher: "Edit|Write|NotebookEdit|mcp__serena__(replace|insert|rename|safe_delete|create)_.*"
       hooks:
@@ -28,14 +30,14 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. Run `herdr --skill` for how each herdr command works. Where it differs from this file, such as on creating tabs and worktrees, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
-4. Run `python3 <this skill's folder>/task.py list`. It shows what earlier coordinators left open. Then add every task still open in this conversation that the list lacks, with its real status and worker, without asking. Take them from the conversation alone; a new conversation has none.
+4. Run `python3 <this skill's folder>/task.py start`. It notes which version of this skill you read, and shows what earlier coordinators left open. Then add every task still open in this conversation that the list lacks, with its real status and worker, without asking. Take them from the conversation alone; a new conversation has none. Herdr forgets labels when it restarts, so label again each live worker the list names on a task of yours.
 5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
 ## Task list
 
 The user follows the work in this list, so it has to be true at every moment. `task.py` beside this file is the only way to change it:
 
-- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>"` prints the task's id first.
+- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>" --details "<the full story>"` prints the task's id first.
 - `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
 - `task.py show <id>` prints one task in full.
 
@@ -48,9 +50,10 @@ One task is one outcome the user asked for, not one worker: it keeps its id from
 | It needs an answer, an approval or a look at the result | `needs-you` | the question in one line, with `--details` and `--option` as below |
 | The user accepts the result, or the shipper delivered it | `done` | the outcome, with the merge request if there is one |
 
-The user answers `needs-you` tasks from a popup, without this conversation and often after forgetting the task. So give each one:
+The user reads tasks in a popup, without this conversation and often after forgetting the task. So every task carries `--details`: a few short lines in plain words on what it is for, what is done and how it was checked, and what comes next. Name repos, branches and merge requests with what they are, not only by number. Write them anew whenever the step changes. For one not started, say what it is for and what you know, from what you already have.
 
-- `--details`, a few short lines in plain words: what the task is for, what is done and how it was checked, what exactly you need, and what happens after each choice. Name repos, branches and merge requests with what they are, not only by number.
+The user also answers `needs-you` tasks there. For those, add to the details what exactly you need and what happens after each choice, and give:
+
 - `--option "<answer>"` for each choice when there is a limited set, the recommended one first. Each must be a full instruction you can act on, such as "Merge lib !12, then standard !34", not "Yes". The user can always type another answer.
 
 Ask through the list, not with a question dialog: a dialog in your pane blocks replies from the popup. Put a worker's question and its choices in the list the same way.

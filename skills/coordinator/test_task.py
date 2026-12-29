@@ -20,15 +20,15 @@ class TaskTest(unittest.TestCase):
 
     def test_add_change_and_list(self):
         self.assertEqual(self.run_task("list").stdout, "")
-        self.run_task("add", "Fix a | b\nnow")
-        self.run_task("add", "Second", "--status", "doing", "--worker", "dev-1")
+        self.run_task("add", "Fix a | b\nnow", "--details", "d")
+        self.run_task("add", "Second", "--status", "doing", "--worker", "dev-1", "--details", "d")
         self.run_task("set", "2", "--status", "needs-you", "--note", "approve the commit", "--details", "x")
         lines = self.run_task("list").stdout.splitlines()
         self.assertTrue(lines[0].startswith("2 | needs-you | Second | approve the commit | dev-1 | w1:p1 | "))
         self.assertTrue(lines[1].startswith("1 | todo | Fix a / b now | "))
 
     def test_old_done_tasks_are_kept_but_hidden(self):
-        self.run_task("add", "Old", "--status", "done")
+        self.run_task("add", "Old", "--status", "done", "--details", "d")
         text = self.file.read_text()
         stamp = text.splitlines()[-1].split("|")[7].strip()
         self.file.write_text(text.replace(stamp, "2020-01-01 10:00"))
@@ -36,7 +36,7 @@ class TaskTest(unittest.TestCase):
         self.assertIn("Old", self.run_task("list", "--all").stdout)
 
     def test_needs_you_takes_details_and_options_until_the_next_question(self):
-        self.run_task("add", "One")
+        self.run_task("add", "One", "--details", "d")
         self.assertNotEqual(self.run_task("set", "1", "--status", "needs-you", "--note", "push?").returncode, 0)
         self.run_task("set", "1", "--status", "needs-you", "--note", "push?", "--details", "Done:  a | b\n\nNeed: a push", "--option", "Push it", "--option", "Wait")
         shown = self.run_task("show", "1").stdout
@@ -52,14 +52,35 @@ class TaskTest(unittest.TestCase):
         self.run_task("set", "4", "--details", "more")
         self.assertIn("details: more", self.run_task("show", "4").stdout)
 
+    def test_every_task_needs_details(self):
+        self.assertNotEqual(self.run_task("add", "Bare").returncode, 0)
+        self.assertEqual(self.run_task("list").stdout, "")
+
+    def test_reminder_says_when_the_skill_changed_since_it_was_read(self):
+        copy = self.file.parent.parent / "skill"
+        copy.mkdir()
+        (copy / "task.py").write_text(SCRIPT.read_text())
+        (copy / "SKILL.md").write_text("one")
+
+        def run(command):
+            return subprocess.run([sys.executable, "-B", copy / "task.py", command], env=self.env, capture_output=True, text=True).stdout
+
+        self.assertNotIn("updated", run("remind"))  # nothing read yet
+        run("start")
+        self.assertNotIn("updated", run("remind"))
+        (copy / "SKILL.md").write_text("two")
+        self.assertIn(f"First read {(copy / 'SKILL.md').resolve()}", run("remind"))
+        run("start")
+        self.assertNotIn("updated", run("remind"))
+
     def test_unknown_task_fails_and_changes_nothing(self):
-        self.run_task("add", "One")
+        self.run_task("add", "One", "--details", "d")
         before = self.file.read_text()
         self.assertNotEqual(self.run_task("set", "9", "--status", "done").returncode, 0)
         self.assertEqual(self.file.read_text(), before)
 
     def test_writes_at_the_same_time_all_land(self):
-        jobs = [subprocess.Popen([sys.executable, "-B", SCRIPT, "add", f"T{n}"], env=self.env, stdout=subprocess.DEVNULL) for n in range(12)]
+        jobs = [subprocess.Popen([sys.executable, "-B", SCRIPT, "add", f"T{n}", "--details", "d"], env=self.env, stdout=subprocess.DEVNULL) for n in range(12)]
         self.assertEqual([job.wait() for job in jobs], [0] * 12)
         ids = [line.split(" | ")[0] for line in self.run_task("list").stdout.splitlines()]
         self.assertEqual(sorted(map(int, ids)), list(range(1, 13)))
