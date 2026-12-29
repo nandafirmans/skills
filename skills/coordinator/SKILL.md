@@ -125,7 +125,7 @@ Start every worker with the model and effort its job calls for; without them it 
 
 | Job | `claude` | `omp` |
 |---|---|---|
-| Developer, clear task | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` |
+| Developer, clear task | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` |
 | Developer, hard task: unclear, cause not known, risky, or in code several apps share | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Investigator | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
