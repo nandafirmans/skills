@@ -95,7 +95,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 ## Delegate
 
 - **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code and OMP a hook refuses them here, in the terminal too. Reading, `git worktree add`, files in `/tmp` and the backlog stay open to you. When no worker can take one, ask the user.
-- **Reuse within a role.** Prompt a live worker again only when you started it or the user named it, and only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Have at most 5 of your workers working at once, unless the user sets another number; tasks beyond that wait as `todo`, and the next one starts when a worker finishes.
+- **Reuse within a role.** Prompt a live worker again only when you started it or the user named it, and only for more of the same role on the same repo and topic, when its model is at least the one that job calls for under Models. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Have at most 5 of your workers working at once, unless the user sets another number; tasks beyond that wait as `todo`, and the next one starts when a worker finishes.
 - **Brief in full.** Workers start without conversation history. Give the goal, repo and files, user constraints, acceptance criteria, and report format. Have workers end with five filled-in bullets (or "none"): `Summary:`, `Changed:`, `Files:`, `Tests:`, `Next:`. Use `Changed:` and `Files:` for the task's `Done:`, and `Tests:` for `Checked:`. Check their output before updating details. Tell workers to ask instead of guessing.
 - **The author does not verify.** A developer runs lint and tests on its own change; judging whether the change works goes to a `tester`, also when the author's session is live and has the context. Put the handoff note in its brief.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
@@ -103,7 +103,7 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Submodules stay with the parent.** The worker on a repo also does the changes in its submodules; no separate agent.
 - **Roles.** A role file holds standing instructions for a kind of job. They live in `roles/` beside this file (`developer`, `reviewer`, `tester`, `investigator` for problems and research, and `shipper` to commit, open the merge request and update the ticket); `<repo>/.coordinator/roles/<role>.md` replaces the one of the same name. When one fits the job, include its text in the brief.
 - **One name everywhere.** A worker is `<short>-<n>`: `<short>` is `dev`, `rev`, `tester`, `investigator` or one short word; `<n>` is the lowest number from 1 that is free for that short: no live agent has the name, and no other open task lists it as its worker. With only `dev-2` alive, the next developer is `dev-1`. Use that same name as its herdr agent name, tab label and sidebar label. Icons: `f121` dev, `f06e` rev, `f007` any other.
-- **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label $'\uXXXX  <name>' --no-focus` and start the worker in that tab's pane under `<name>`. Your own tab stays unsplit.
+- **Own tab per worker.** Create it with `herdr tab create --workspace <id> --cwd <repo> --label $'\uXXXX  <name>' --no-focus` and start the worker in that tab's pane under `<name>`, with the arguments from Models after `--`. Your own tab stays unsplit.
 - **Label each worker** you start or prompt: the same command as for your own label, with the worker's pane ID, `$'link=\uXXXX  <name>'` and a second `--token "boss=$HERDR_PANE_ID"`, which ties it to you when several coordinators run. A worker you did not start gets a name too: `herdr agent rename <pane> <name>` and, when it is alone in its tab, `herdr tab rename` to the same label, including a tab the user opened.
 - **One writer per checkout.** When another agent is working in the repo, give a writing worker its own git worktree. The user's current branch stays checked out. A new worktree has no submodules or installed packages: have the worker set up what the job needs, by the repo's rules.
 - **Follow the change.** Start the reviewer, tester and shipper in the checkout that holds the change, and name that path in the brief.
@@ -112,12 +112,30 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Leave the user's panes alone.** Agents you did not start are read for the tasks; prompt or close one only when the user asks.
 - **Clean up.** Once the user accepts the work, offer to close the workers you started for it. Close them on a yes. Remove a worktree only when the user asks and its changes are pushed or merged.
 
+## Models
+
+Start every worker with the model and effort its job calls for; without them it takes the user's default, which may cost more than the job needs.
+
+| Job | `claude` | `omp` |
+|---|---|---|
+| Developer, clear task | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` |
+| Developer, hard task: unclear, risky, or in code several apps share | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
+| Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
+| Investigator, cause of a problem | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
+| Investigator, simple question | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
+| Tester, shipper | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
+
+- **Say the choice** in one line when you start the worker: its name, model, effort and why. The user's own choice of model or agent wins, for that job and for later ones they say it covers.
+- **Step up once.** When a worker on the lighter model fails the same task twice, by its own report, the reviewer's or the tester's, hand it off with a note to a new worker on the hard-task row. If that one fails too, set the task to `needs-you`. The top models, `--model fable` and `--model=openai-codex/gpt-6.3-astra`, cost about four times as much as Sonnet and Sol: use them only when the user asks.
+- **Testers go without MCP servers** unless the test needs one: add `--strict-mcp-config` for `claude`, `--only-mcp=none` for `omp`, or `--only-mcp=<names>` for the ones it needs.
+- Another agent kind, or a model the login does not offer: start the worker on its default and say so.
+
 ## Review
 
 A code change goes developer, reviewer, tester when behavior changed, then shipper when the user asks to deliver it. A small change (copy, styling, a one-line fix) skips the reviewer, and the tester unless the user asks for a check. For the rest:
 
 1. **Developer** runs lint or tests and shows the output, or says why it could not.
-2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
+2. **Reviewer** is a new worker of the developer's agent kind, started without edit tools: after `--`, next to its Models arguments, `--tools Read,Grep,Glob --strict-mcp-config` for `claude`, `--tools=read,grep,glob` for `omp`. Write the diff, new files included, to a temporary file and give the reviewer that path and the user's request, not the developer's account. Ask only for gaps that affect correctness or the request.
 3. **Filter** the findings: drop style and out-of-scope ones, send the rest to the developer.
 4. **Check once:** the same reviewer reads the new diff. Bring what is still open to the user.
 5. **Tester** checks the reviewed change. Send failures to the developer, then have the same tester check again.
