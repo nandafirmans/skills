@@ -85,6 +85,14 @@ class GuardTest(unittest.TestCase):
         self.assertIn("Hand this to a worker", run("Edit", file_path="/home/me/shop/a.js").stderr)
         self.assertEqual(run("Write", file_path="/home/me/docs/fe-backlog/1.md").returncode, 0)
 
+    def test_a_relative_folder_gets_an_answer(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+            os.makedirs(f"{folder}/.git")
+            event = json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo x > a"}, "cwd": "src"})
+            guard = Path(__file__).with_name("guard.py")
+            run = subprocess.run([sys.executable, guard], input=event, cwd=folder, capture_output=True, text=True, timeout=5)
+            self.assertEqual(run.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

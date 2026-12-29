@@ -32,7 +32,7 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 
 The user follows the work in this list, so it has to be true at every moment. `task.py` beside this file is the only way to change it:
 
-- `task.py add "<ticket number and short title>" --status doing --worker <name> --note "<what is happening>" --details "<the full story>" --you "<the request>"` prints the task's id first.
+- `task.py add "<ticket number short title>" --status doing --worker <name> --note "<what is happening>" --details "<four-line template below>" --you "<the request>"` prints the task's id first.
 - `task.py set <id> --status <status> --worker <name> --note "<text>"` changes only what you pass.
 - `task.py set <id> --you "<their words>" --reply "<your answer>"` adds to the task's conversation, which the user reads in the popup. A new note is added to it by itself, so pass `--reply` only for what the note does not say.
 - `task.py show <id>` prints one task in full.
@@ -53,9 +53,23 @@ One task is one outcome the user asked for, not one worker: it keeps its id from
 | It needs an answer, an approval or a look at the result | `needs-you` | the question in one line, with `--details` and `--option` as below |
 | The user accepts the result, or the shipper delivered it | `done` | the outcome, with the merge request if there is one |
 
-The user reads tasks in a popup, without this conversation and often after forgetting the task. So every task carries `--details`: a few short lines in plain words on what it is for, what is done and how it was checked, and what comes next. Name repos, branches and merge requests with what they are, not only by number. Write them anew whenever the step changes. For one not started, say what it is for and what you know, from what you already have.
+The popup renders icons and aligned columns from the labels. Pass four plain-text `--details` lines, without icons, on creation and whenever the step changes:
 
-The user also answers `needs-you` tasks there. For those, add to the details what exactly you need and what happens after each choice, and give:
+```text
+For: What the user wants, naming the repo or ticket.
+Done: Progress so far, including relevant branches, paths, or merge requests. Use Not started when appropriate.
+Checked: Checks run and their results, or Not run.
+Next: The next action or blocker. Use None when finished.
+```
+
+For `needs-you`, keep `For:` and `Done:`; include verification or gaps in `Done:`. Replace the last two lines with:
+
+```text
+Needed from you: The specific decision, approval, or action.
+After that: What happens after the answer.
+```
+
+Give the available answers:
 
 - `--option "<answer>"` for each choice when there is a limited set, the recommended one first. Each must be a full instruction you can act on, such as "Merge lib !12, then standard !34", not "Yes". The user can always type another answer.
 
@@ -80,9 +94,9 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 
 ## Delegate
 
-- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code a hook refuses them here, in the terminal too. Reading, `git worktree add`, files in `/tmp` and the backlog stay open to you. When no worker can take one, ask the user.
+- **Stay out of the code.** Edits, builds, tests and git writes go to a worker, however small. In Claude Code and OMP a hook refuses them here, in the terminal too. Reading, `git worktree add`, files in `/tmp` and the backlog stay open to you. When no worker can take one, ask the user.
 - **Reuse within a role.** Prompt a live worker again only when you started it or the user named it, and only for more of the same role on the same repo and topic. A different role gets a new worker, with the earlier worker's findings in its brief. Start one of your own agent kind unless the user names another, in that repo's workspace. Have at most 5 of your workers working at once, unless the user sets another number; tasks beyond that wait as `todo`, and the next one starts when a worker finishes.
-- **Brief in full.** A worker starts with none of this conversation: give the goal, the repo and files, the constraints the user set, how to tell it is done, and what to report back. Have every worker end its last message with these five as a bulleted list, each filled in or "none", after anything longer its role asks for: `Summary:` the result in one sentence, `Changed:` what is different now, `Files:` the paths, `Tests:` what ran and how it ended, `Next:` what is still open or unchecked. Put them in the task's `--details` when it finishes, corrected where the worker's output says otherwise. Tell it to ask when something is unclear instead of guessing.
+- **Brief in full.** Workers start without conversation history. Give the goal, repo and files, user constraints, acceptance criteria, and report format. Have workers end with five filled-in bullets (or "none"): `Summary:`, `Changed:`, `Files:`, `Tests:`, `Next:`. Use `Changed:` and `Files:` for the task's `Done:`, and `Tests:` for `Checked:`. Check their output before updating details. Tell workers to ask instead of guessing.
 - **The author does not verify.** A developer runs lint and tests on its own change; judging whether the change works goes to a `tester`, also when the author's session is live and has the context. Put the handoff note in its brief.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Out of usage.** A worker whose last message says it hit a usage limit has not finished. Set its task to `needs-you` with the reset time, and offer: wait and continue then, or hand it off to another agent kind. Workers of one kind share a login, so start no more of that kind until the reset. Once that time has passed and the user chose to wait, prompt the worker to continue, unless it did so by itself.

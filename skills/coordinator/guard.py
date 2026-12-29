@@ -211,7 +211,7 @@ def main():
     event = json.load(sys.stdin)
     given = event["tool_input"]
     if event.get("tool_name") == "Bash":
-        what = work(given.get("command", ""), event.get("cwd") or os.getcwd())
+        what = work(given.get("command", ""), os.path.abspath(event.get("cwd") or "."))
     else:
         path = (given.get("file_path") or given.get("notebook_path") or given.get("relative_path") or "").lower()
         what = "" if path.endswith(".md") and "backlog" in path else "edit files"

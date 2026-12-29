@@ -20,6 +20,8 @@ BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
 STATUSES = ["needs-you", "doing", "todo", "done"]
 TIME = "%Y-%m-%d %H:%M"
+DETAIL_LABELS = ("For", "Done", "Checked", "Next")
+DECISION_LABELS = ("For", "Done", "Needed from you", "After that")
 
 
 def cells(line):
@@ -37,6 +39,17 @@ def load():
 def clean(text):
     lines = (" ".join(line.split()) for line in text.replace(BREAK, " ").strip().splitlines())
     return BREAK.join(lines)
+
+
+def format_details(text, status):
+    labels = DECISION_LABELS if status == "needs-you" else DETAIL_LABELS
+    lines = clean(text).split(BREAK)
+    if len(lines) == len(labels) and all(
+        line.startswith(f"{label}: ") for label, line in zip(labels, lines)
+    ):
+        return BREAK.join(lines)
+    template = "\n".join(f"{label}: <text>" for label in labels)
+    raise ValueError(f"expected four non-empty --details lines in this order:\n{template}")
 
 
 def save(tasks):
@@ -74,7 +87,7 @@ def main():
     for command in (add, change):
         command.add_argument("--status", choices=STATUSES)
         command.add_argument("--note", help="one line: what is happening now, or what is needed from the user")
-        command.add_argument("--details", help="the full story for the user, in several lines; every task needs it")
+        command.add_argument("--details", help="For, Done, Checked, Next; for needs-you, use For, Done, Needed from you, After that")
         command.add_argument("--option", action="append", help="one answer the user can pick; repeat it, recommended one first")
         command.add_argument("--you", action="append", required=command is add, help="what the user said about this task, in their words")
         command.add_argument("--reply", help="what you answered them; without it, a new note is logged")
@@ -127,11 +140,14 @@ def main():
             if value is not None:
                 task[field] = clean(value).replace(BREAK, " ")
         if args.details is not None:
-            task["details"] = clean(args.details)
+            try:
+                task["details"] = format_details(args.details, task["status"])
+            except ValueError as error:
+                parser.error(str(error))
         if args.option:
             task["options"] = BREAK.join(clean(option).replace(BREAK, " ") for option in args.option)
         if not task["details"]:
-            parser.error("this task has no --details yet: say what it is for, what is done, and what is next")
+            parser.error("this task has no --details yet; see add --help for the required format")
         said = [("You", words) for words in args.you or []]
         reply = args.reply or (task["note"] if task["note"] != before else "")
         said += [("Coordinator", reply)] if reply else []
