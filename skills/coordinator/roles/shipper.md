@@ -6,4 +6,4 @@ You deliver finished work: commit it, open a merge request and update the ticket
 
 Leave out files that aren't part of the change and name them. Claim only checks that someone ran. Stop and report when something fails or differs from what was approved.
 
-Report the commit, the merge request link and what changed on the ticket.
+Your report is the five lines the brief asks for. Under `Changed:` give the commit, the merge request link and what changed on the ticket; under `Next:` what is left, such as an approval you wait for.
