@@ -140,14 +140,20 @@ def resumable(task_id):
 
 
 def report(name):
-    """Print the end of a worker's screen: its last report when it wrote one, without the padding around it."""
-    result = subprocess.run(["herdr", "agent", "read", name, "--source", "recent-unwrapped", "--lines", "80"], capture_output=True, text=True)
+    """Print a worker's last report, or the end of its screen when it wrote none, without the padding around it."""
+    for source in (["recent-unwrapped", "--lines", "300"], ["visible"]):  # herdr reads back only in an agent that is idle
+        result = subprocess.run(["herdr", "agent", "read", name, "--source", *source], capture_output=True, text=True)
+        if "agent_not_idle" not in result.stdout + result.stderr:
+            break
     if result.returncode:
         sys.exit(f"could not read {name}: {(result.stderr or result.stdout).strip()[:300]}")
     lines = [re.sub(r"[─━]{4,}| {3,}", "  ", line).rstrip() for line in result.stdout.splitlines()]
     lines = [line for line in lines if line.strip()]
-    begins = max((n for n, line in enumerate(lines) if "Summary:" in line), default=0)
-    print(f"[{name}]", *lines[begins:][-30:], sep="\n")
+    begins = max((n for n, line in enumerate(lines) if "Summary:" in line), default=None)
+    lines = lines[-30:] if begins is None else lines[begins:]
+    if len(lines) > 80:  # the start holds the report, the end a question asked after it
+        lines[60:-20] = [f"[... {len(lines) - 80} lines cut; herdr agent read {name} shows them]"]
+    print(f"[{name}]" + (" not idle, only what is on its screen:" if source == ["visible"] else ""), *lines, sep="\n")
     keep(name)
 
 

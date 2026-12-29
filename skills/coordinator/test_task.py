@@ -63,6 +63,14 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(self.run_task("report", "dev-1").stdout, "[dev-1]\n● Summary: fixed\n  Next: none\n")
         stub.write_text("#!/bin/sh\nprintf 'line %s\\n' " + " ".join(map(str, range(70))) + "\n")
         self.assertEqual(self.run_task("report", "dev-1").stdout.splitlines()[1:], [f"line {n}" for n in range(40, 70)])
+        for length, cut in ((79, 0), (120, 41)):  # a long review keeps its first findings, and says what is missing
+            stub.write_text("#!/bin/sh\necho Summary: found\nprintf 'finding %s\\n' " + " ".join(map(str, range(length))) + "\n")
+            shown = self.run_task("report", "rev-1").stdout.splitlines()[1:]
+            self.assertEqual((shown[:2], shown[-1]), (["Summary: found", "finding 0"], f"finding {length - 1}"))
+            self.assertEqual([line for line in shown if "cut" in line], [f"[... {cut} lines cut; herdr agent read rev-1 shows them]"] if cut else [])
+            self.assertEqual(len(shown), 81 if cut else 80)
+        stub.write_text("#!/bin/sh\n[ $5 = visible ] && echo Allow this command? && exit\necho '{\"error\":{\"code\":\"agent_not_idle\"}}'\nexit 1\n")
+        self.assertEqual(self.run_task("report", "dev-1").stdout, "[dev-1] not idle, only what is on its screen:\nAllow this command?\n")
         stub.write_text("#!/bin/sh\necho no agent >&2\nexit 1\n")
         self.assertIn("could not read gone: no agent", self.run_task("report", "gone").stderr)
 
