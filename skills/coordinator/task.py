@@ -16,12 +16,13 @@ REMINDER = (
     "Keep the task list current."
 )
 BREAK = "<br>"  # a line break inside a table cell
+PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
 STATUSES = ["needs-you", "doing", "todo", "done"]
 TIME = "%Y-%m-%d %H:%M"
 
 
 def cells(line):
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    return [cell.strip().replace(PIPE, "|") for cell in line.strip().strip("|").split("|")]
 
 
 def load():
@@ -33,13 +34,13 @@ def load():
 
 
 def clean(text):
-    lines = (" ".join(line.split()) for line in text.replace("|", "/").replace(BREAK, " ").strip().splitlines())
+    lines = (" ".join(line.split()) for line in text.replace(BREAK, " ").strip().splitlines())
     return BREAK.join(lines)
 
 
 def save(tasks):
     lines = ["# Coordinator tasks", "", f"| {' | '.join(FIELDS)} |", f"|{'---|' * len(FIELDS)}"]
-    lines += [f"| {' | '.join(task[field] for field in FIELDS)} |" for task in tasks]
+    lines += [f"| {' | '.join(task[field].replace('|', PIPE) for field in FIELDS)} |" for task in tasks]
     draft = FILE.with_suffix(".tmp")
     draft.write_text("\n".join(lines) + "\n")
     draft.replace(FILE)

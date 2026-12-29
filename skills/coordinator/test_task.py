@@ -25,7 +25,7 @@ class TaskTest(unittest.TestCase):
         self.run_task("set", "2", "--status", "needs-you", "--note", "approve the commit", "--details", "x")
         lines = self.run_task("list").stdout.splitlines()
         self.assertTrue(lines[0].startswith("2 | needs-you | Second | approve the commit | dev-1 | w1:p1 | "))
-        self.assertTrue(lines[1].startswith("1 | todo | Fix a / b now | "))
+        self.assertTrue(lines[1].startswith("1 | todo | Fix a | b now | "))
 
     def test_old_done_tasks_are_kept_but_hidden(self):
         self.run_task("add", "Old", "--status", "done", "--details", "d")
@@ -38,13 +38,13 @@ class TaskTest(unittest.TestCase):
     def test_needs_you_takes_details_and_options_until_the_next_question(self):
         self.run_task("add", "One", "--details", "d")
         self.assertNotEqual(self.run_task("set", "1", "--status", "needs-you", "--note", "push?").returncode, 0)
-        self.run_task("set", "1", "--status", "needs-you", "--note", "push?", "--details", "Done:  a | b\n\nNeed: a push", "--option", "Push it", "--option", "Wait")
+        self.run_task("set", "1", "--status", "needs-you", "--note", "push?", "--details", "Done:  a | b\n\nNeed: a push", "--option", "Push a | b", "--option", "Wait")
         shown = self.run_task("show", "1").stdout
-        self.assertIn("details: Done: a / b\n  \n  Need: a push\n", shown)
-        self.assertIn("options: Push it\n  Wait\n", shown)
-        self.assertNotIn("Push it", self.run_task("list").stdout)
+        self.assertIn("details: Done: a | b\n  \n  Need: a push\n", shown)
+        self.assertIn("options: Push a | b\n  Wait\n", shown)
+        self.assertNotIn("Push a | b", self.run_task("list").stdout)
         self.run_task("set", "1", "--status", "doing")
-        self.assertNotIn("Push it", self.run_task("show", "1").stdout)
+        self.assertNotIn("Push a | b", self.run_task("show", "1").stdout)
 
     def test_rows_from_before_details_still_load(self):
         self.file.parent.mkdir()
