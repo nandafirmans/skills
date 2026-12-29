@@ -75,7 +75,7 @@ class UsageTest(unittest.TestCase):
         self.run_script("save", data={"rate_limits": {"five_hour": {"used_percentage": 97, "resets_at": time.time() + 3600}}})
         self.assertNotIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))
 
-    def test_a_full_conversation_moves_to_its_own_kind(self):
+    def test_a_full_claude_conversation_moves_to_its_own_kind(self):
         def reminded(*entries):
             log = self.folder / "talk.jsonl"
             log.write_text("cut line\n" + "".join(json.dumps(entry) + "\n" for entry in entries))
@@ -84,13 +84,13 @@ class UsageTest(unittest.TestCase):
         def reply(tokens, **more):
             return {"type": "assistant", "message": {"usage": {"input_tokens": 2, "cache_read_input_tokens": tokens}}} | more
 
-        self.assertTrue(reminded(reply(125_000), {"type": "user", "message": {"content": 'about "usage" and "compact_boundary"'}}))
-        self.assertFalse(reminded(reply(90_000), reply(125_000, isSidechain=True)))
-        self.assertFalse(reminded(reply(125_000), {"type": "system", "subtype": "compact_boundary"}))
+        self.assertTrue(reminded(reply(155_000), {"type": "user", "message": {"content": 'about "usage" and "compact_boundary"'}}))
+        self.assertFalse(reminded(reply(140_000), reply(155_000, isSidechain=True)))
+        self.assertFalse(reminded(reply(155_000), {"type": "system", "subtype": "compact_boundary"}))
         self.assertFalse(reminded())
-        self.assertIn("[context]", self.run_script("remind", "omp", "--context", "120000", script="task.py"))
-        self.omp(95)
-        self.assertNotIn("[context]", self.run_script("remind", "omp", "--context", "120000", script="task.py"))
+        self.assertNotIn("[context]", self.run_script("remind", "omp", "--context", "155000", script="task.py"))  # OMP compacts itself
+        self.run_script("save", data={"rate_limits": {"five_hour": {"used_percentage": 97, "resets_at": time.time() + 3600}}})
+        self.assertFalse(reminded(reply(155_000)))  # out of usage: it moves to the other kind instead
 
 
 if __name__ == "__main__":

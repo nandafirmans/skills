@@ -24,7 +24,7 @@ REMINDER = (
     "First put every request of this message in the task list: a new task, or --you on the task it follows up. "
     "Start each part of your reply with the task or the question it answers."
 )
-FULL = int(os.environ.get("COORDINATOR_FULL") or 120_000)  # tokens from which a coordinator moves to a fresh session
+FULL = int(os.environ.get("COORDINATOR_FULL") or 150_000)  # tokens from which a Claude Code coordinator moves to a fresh session, and a closed worker is not reopened
 MOVED = "moved to "  # starts the loaded file of a coordinator that was replaced
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
@@ -165,7 +165,7 @@ def remind(side=None, tokens=0):
         return
     print(REMINDER)
     levels, text = usage.lines()
-    if tokens >= FULL and dict(zip(("claude", "omp"), levels)).get(side) != "out":
+    if side == "claude" and tokens >= FULL and levels[0] != "out":  # OMP compacts its own conversation
         print(
             f"[context] This conversation holds {tokens // 1000}k tokens, and every step pays for all of them again. Record or answer this message first. "
             "Then, when none of your tasks is `needs-you`, do nothing else but Move the coordinator, under Usage in the coordinator skill, to a new one of your own kind: it does the work. "
