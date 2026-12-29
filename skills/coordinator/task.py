@@ -5,8 +5,13 @@ import argparse
 import fcntl
 import hashlib
 import os
+import sys
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # no __pycache__ in the skill folder
+import usage
 
 FILE = Path(os.environ.get("COORDINATOR_TASKS") or Path.home() / ".local/state/coordinator/tasks.md")
 FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options", "log"]
@@ -16,6 +21,7 @@ REMINDER = (
     "First put every request of this message in the task list: a new task, or --you on the task it follows up. "
     "Start each part of your reply with the task or the question it answers."
 )
+MOVED = "moved to "  # starts the loaded file of a coordinator that was replaced
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
 STATUSES = ["needs-you", "doing", "todo", "done"]
@@ -60,20 +66,49 @@ def save(tasks):
     draft.replace(FILE)
 
 
-def loaded():
-    """Return the file noting which version of the skill this pane's coordinator has read."""
-    return FILE.parent / "loaded" / os.environ.get("HERDR_PANE_ID", "none").replace("/", "_")
+def loaded(pane=None):
+    """Return the file noting which version of the skill a pane's coordinator has read, or which pane took over from it."""
+    return FILE.parent / "loaded" / (pane or os.environ.get("HERDR_PANE_ID", "none")).replace("/", "_")
 
 
 def version():
     return hashlib.sha256(SKILL.read_bytes()).hexdigest()
 
 
-def remind():
-    """Print the reminder for each prompt, and say when the skill has changed since it was read."""
+def remind(side=None):
+    """Print the reminder for each prompt to a coordinator of kind `side`, and say when usage runs low or the skill has changed since it was read."""
+    known = loaded().read_text() if loaded().exists() else ""
+    if known.startswith(MOVED):
+        print(f"[coordinator] The coordinator in pane {known.removeprefix(MOVED)} took over from this one. Tell the user to go on there, and do nothing else.")
+        return
     print(REMINDER)
-    if loaded().exists() and loaded().read_text() != version():
+    levels, text = usage.lines()
+    if "low" in levels or "out" in levels:
+        own = dict(zip(("claude", "omp"), levels))
+        move = own.pop(side, None) == "out" and "out" not in own.values()
+        print(f"[usage] {' | '.join(text)}. " + (
+            "Your own side is out: once this message is in the task list, do nothing else but Move the coordinator, under Usage in the coordinator skill. The new coordinator hands off the workers."
+            if move else "Follow Usage in the coordinator skill."))
+    if known and known != version():
         print(f"The coordinator skill was updated after you read it. First read {SKILL} in full, run `python3 {Path(__file__).resolve()} start`, follow the new version from now on, and tell the user in one line that you reloaded it.")
+
+
+@contextmanager
+def locked():
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(FILE.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # several coordinators may write at once
+        yield
+
+
+def take_over(old):
+    with locked():
+        tasks = load()
+        for task in tasks:
+            if task["coordinator"] == old and task["status"] != "done":
+                task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
+        save(tasks)
+    loaded(old).write_text(MOVED + os.environ.get("HERDR_PANE_ID", ""))
 
 
 def main():
@@ -92,17 +127,20 @@ def main():
         command.add_argument("--you", action="append", required=command is add, help="what the user said about this task, in their words")
         command.add_argument("--reply", help="what you answered them; without it, a new note is logged")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
-    commands.add_parser("start", help="note that this pane read the current skill, then print the list")
-    commands.add_parser("remind", help="print the reminder that the hook adds to each prompt")
+    start = commands.add_parser("start", help="note that this pane read the current skill, then print the list")
+    start.add_argument("--from", dest="old", metavar="PANE", help="take over the open tasks of the coordinator in that pane")
+    commands.add_parser("remind", help="print the reminder that the hook adds to each prompt").add_argument("side", nargs="?", choices=("claude", "omp"))
     show = commands.add_parser("list", help="print open tasks and those done in the last 7 days")
     show.add_argument("--all", action="store_true", help="include older done tasks")
     commands.add_parser("show", help="print one task in full").add_argument("id")
     args = parser.parse_args()
 
     if args.command == "remind":
-        return remind()
+        return remind(args.side)
     if args.command == "start":
         loaded().parent.mkdir(parents=True, exist_ok=True)
+        if args.old and args.old != os.environ.get("HERDR_PANE_ID"):
+            take_over(args.old)
         loaded().write_text(version())
         args = parser.parse_args(["list"])
 
@@ -119,9 +157,7 @@ def main():
             print(f"{field}: {task[field].replace(BREAK, chr(10) + '  ')}")
         return
 
-    FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(FILE.with_suffix(".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)  # several coordinators may write at once
+    with locked():
         tasks = load()
         if args.command == "add":
             task = dict.fromkeys(FIELDS, "") | {"id": str(max((int(t["id"]) for t in tasks), default=0) + 1), "status": "todo"}

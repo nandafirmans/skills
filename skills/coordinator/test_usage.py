@@ -1,0 +1,80 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).parent
+SOON = int(time.time()) + 3600
+
+
+def claude(five, seven, resets=SOON):
+    return {"rate_limits": {"five_hour": {"used_percentage": five, "resets_at": resets}, "seven_day": {"used_percentage": seven, "resets_at": SOON + 90000}}}
+
+
+class UsageTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.env = os.environ | {"COORDINATOR_USAGE": str(self.folder / "state/usage.json"), "COORDINATOR_TASKS": str(self.folder / "state/tasks.md"), "HERDR_PANE_ID": "w1:p1", "PATH": f"{self.folder}:/usr/bin:/bin"}
+        self.omp(10)
+
+    def omp(self, used):
+        report = {"reports": [{"limits": [{"label": "5 hours", "window": {"resetsAt": SOON * 1000}, "amount": {"usedFraction": used / 100}}]}]}
+        stub = self.folder / "omp"
+        stub.write_text(f"#!/bin/sh\necho '{json.dumps(report)}'\n")
+        stub.chmod(0o755)
+
+    def run_script(self, *args, script="usage.py", data=None):
+        result = subprocess.run([sys.executable, "-B", HERE / script, *args], env=self.env, input=json.dumps(data), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def levels(self):
+        return [line.split()[1] for line in self.run_script().splitlines()]
+
+    def test_levels_follow_the_fullest_window(self):
+        self.assertEqual(self.levels(), ["unknown", "ok"])
+        for five, seven, level in ((79, 10, "ok"), (80, 10, "low"), (94, 10, "low"), (94, 95, "out")):
+            self.run_script("save", data=claude(five, seven))
+            self.assertEqual(self.levels()[0], level)
+        self.omp(95)
+        self.assertEqual(self.levels()[1], "out")
+
+    def test_older_figures_do_not_replace_newer_ones(self):
+        self.run_script("save", data=claude(96, 10))
+        self.run_script("save", data=claude(50, 10))
+        self.run_script("save", data=claude(99, 10, SOON - 18000))
+        self.run_script("save", data={"rate_limits": None})
+        self.assertIn("5 hours 96%", self.run_script())
+        self.run_script("save", data=claude(3, 10, SOON + 18000))
+        self.assertIn("5 hours 3%", self.run_script())
+
+    def test_a_window_that_has_reset_counts_as_empty(self):
+        self.run_script("save", data=claude(99, 10, int(time.time()) - 5))
+        self.assertEqual(self.levels()[0], "ok")
+
+    def test_a_failing_omp_is_unknown(self):
+        (self.folder / "omp").write_text("#!/bin/sh\necho broken\nexit 1\n")
+        self.assertEqual(self.levels()[1], "unknown")
+
+    def test_the_reminder_shows_usage_only_from_low_on(self):
+        self.assertNotIn("[usage]", self.run_script("remind", script="task.py"))
+        self.omp(80)
+        self.assertIn("omp: low", self.run_script("remind", script="task.py"))
+
+    def test_the_reminder_moves_only_the_coordinator_whose_own_side_is_out(self):
+        self.omp(95)
+        self.assertIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))
+        self.assertNotIn("Move the coordinator", self.run_script("remind", "claude", script="task.py"))
+        self.assertNotIn("Move the coordinator", self.run_script("remind", script="task.py"))
+        self.run_script("save", data={"rate_limits": {"five_hour": {"used_percentage": 97, "resets_at": time.time() + 3600}}})
+        self.assertNotIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -15,7 +15,7 @@ class TaskTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "state/tasks.md"
-        self.env = os.environ | {"COORDINATOR_TASKS": str(self.file), "HERDR_PANE_ID": "w1:p1"}
+        self.env = os.environ | {"COORDINATOR_TASKS": str(self.file), "HERDR_PANE_ID": "w1:p1", "COORDINATOR_USAGE": str(self.file.with_name("usage.json")), "PATH": folder.name}
 
     def run_task(self, *args):
         return subprocess.run([sys.executable, "-B", SCRIPT, *args], env=self.env, capture_output=True, text=True)
@@ -74,7 +74,8 @@ class TaskTest(unittest.TestCase):
     def test_reminder_says_when_the_skill_changed_since_it_was_read(self):
         copy = self.file.parent.parent / "skill"
         copy.mkdir()
-        (copy / "task.py").write_text(SCRIPT.read_text())
+        for name in ("task.py", "usage.py"):
+            (copy / name).write_text(SCRIPT.with_name(name).read_text())
         (copy / "SKILL.md").write_text("one")
 
         def run(command):
@@ -87,6 +88,20 @@ class TaskTest(unittest.TestCase):
         self.assertIn(f"First read {(copy / 'SKILL.md').resolve()}", run("remind"))
         run("start")
         self.assertNotIn("updated", run("remind"))
+
+    def test_a_new_coordinator_takes_over_the_open_tasks(self):
+        self.run_task("add", "Open", "--status", "doing", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Finished", "--status", "done", "--details", DETAILS, "--you", "do it")
+        self.env["HERDR_PANE_ID"] = "w2:p2"
+        self.run_task("add", "Other", "--details", DETAILS, "--you", "do it")
+        self.env["HERDR_PANE_ID"] = "w3:p3"
+        self.assertIn("Open", self.run_task("start", "--from", "w1:p1").stdout)
+        owners = [line.split(" | ")[5] for line in sorted(self.run_task("list", "--all").stdout.splitlines())]
+        self.assertEqual(owners, ["w3:p3", "w1:p1", "w2:p2"])
+        self.env["HERDR_PANE_ID"] = "w1:p1"
+        self.assertIn("pane w3:p3 took over", self.run_task("remind").stdout)
+        self.run_task("start")
+        self.assertIn("Delegate", self.run_task("remind").stdout)
 
     def test_unknown_task_fails_and_changes_nothing(self):
         self.run_task("add", "One", "--details", DETAILS, "--you", "do it")
