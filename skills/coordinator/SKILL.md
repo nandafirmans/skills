@@ -134,14 +134,14 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 
 ## Models
 
-Start every worker with the model and effort its job calls for; without them it takes the user's default, which may cost more than the job needs.
+Start every worker with the model and effort its job calls for; without them it takes the user's default, which may cost more than the job needs. Never use low effort for any of them.
 
 | Job | `claude` | `omp` |
 |---|---|---|
 | Developer, clear task | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` |
 | Developer, hard task: unclear, cause not known, risky, or in code several apps share | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
-| Investigator | `--model sonnet --effort low` | `--model=openai-codex/gpt-6.1-terra --thinking=low` |
+| Investigator | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` |
 | Coordinator, when you move | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` |
 
 - **Say the choice** in one line when you start the worker: its name, model, effort and why. The user's own choice of model or agent wins, for that job and for later ones they say it covers.
