@@ -37,6 +37,8 @@ The user follows the work in this list, so it has to be true at every moment. `t
 - `task.py set <id> --you "<their words>" --reply "<your answer>"` adds to the task's conversation, which the user reads in the popup. A new note is added to it by itself, so pass `--reply` only for what the note does not say.
 - `task.py show <id>` prints one task in full.
 
+The user can delete a task in the popup. `task.py start` names the deleted ones, and `set` refuses them. Never add such a task again unless the user asks for it anew, and tell a worker still on it to stop, leaving its changes as they are.
+
 The popup groups tasks by `--group`: the short name of the one repo the task changes, such as `lib` or `standard`, without a prefix like `fe-micro-`, or `several repos` when it changes more than one. Use a name the list already has when it fits, and name the repos under `For:`. When the repos change, or an open task has no group, set it.
 
 **Few steps.** Every command you run sends this whole conversation again. Chain what belongs together with `;` in one command, such as all the `task.py` calls of a message, or a task update and the prompt that follows from it. Send output you do not need to `/dev/null`.

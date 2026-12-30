@@ -30,6 +30,8 @@ MOVED = "moved to "  # starts the loaded file of a coordinator that was replaced
 BREAK = "<br>"  # a line break inside a table cell
 PIPE = "&#124;"  # a | inside a table cell, which would otherwise end it
 STATUSES = ["needs-you", "doing", "queued", "todo", "done"]
+DELETED = "deleted"  # hidden everywhere; the row stays, so that its id is never used again
+CLOSED = ("done", DELETED)
 TIME = "%Y-%m-%d %H:%M"
 DETAIL_LABELS = ("For", "Done", "Checked", "Next")
 DECISION_LABELS = ("For", "Done", "Needed from you", "After that")
@@ -106,7 +108,7 @@ def context(transcript):
 
 def keep(name):
     """Note a worker's conversation under each open task it is on, so that a follow-up can go on in it."""
-    tasks = [task for task in load() if task["status"] != "done" and name in re.split(r"[\s,]+", task["worker"])]
+    tasks = [task for task in load() if task["status"] not in CLOSED and name in re.split(r"[\s,]+", task["worker"])]
     result = subprocess.run(["herdr", "agent", "get", name], capture_output=True, text=True)
     try:
         agent = json.loads(result.stdout)["result"]["agent"]
@@ -194,7 +196,7 @@ def take_over(old):
     with locked():
         tasks = load()
         for task in tasks:
-            if task["coordinator"] == old and task["status"] != "done":
+            if task["coordinator"] == old and task["status"] not in CLOSED:
                 task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
         save(tasks)
     loaded(old).write_text(MOVED + os.environ.get("HERDR_PANE_ID", ""))
@@ -217,6 +219,7 @@ def main():
         command.add_argument("--reply", help="what you answered them; without it, a new note is logged")
         command.add_argument("--group", required=command is add, help="short name of the repo it is about, or 'several repos'")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
+    commands.add_parser("delete", help="hide a task for good; for the user, from the popup").add_argument("id")
     start = commands.add_parser("start", help="note that this pane read the current skill, then print the list")
     start.add_argument("--from", dest="old", metavar="PANE", help="take over the open tasks of the coordinator in that pane")
     reminder = commands.add_parser("remind", help="print the reminder that the hook adds to each prompt; for claude, the hook's input comes on stdin")
@@ -245,11 +248,13 @@ def main():
         if args.old and args.old != os.environ.get("HERDR_PANE_ID"):
             take_over(args.old)
         loaded().write_text(version())
+        if gone := [f"{task['id']} {task['task']}" for task in load() if task["status"] == DELETED]:
+            print(f"Deleted by the user, do not add again: {'; '.join(gone)}")
         args = parser.parse_args(["list"])
 
     if args.command == "list":
         week = (datetime.now() - timedelta(days=7)).strftime(TIME)
-        for task in sorted(load(), key=lambda task: STATUSES.index(task["status"])):
+        for task in sorted((task for task in load() if task["status"] != DELETED), key=lambda task: STATUSES.index(task["status"])):
             if args.all or task["status"] != "done" or task["updated"] >= week:
                 print(" | ".join(task[field] for field in SHOWN))
         return
@@ -271,6 +276,12 @@ def main():
             task = next((t for t in tasks if t["id"] == args.id), None)
             if not task:
                 parser.error(f"no task {args.id}")
+            if task["status"] == DELETED:
+                parser.error(f"the user deleted task {args.id}: stop the work on it and do not add it again")
+        if args.command == "delete":
+            task["status"], task["updated"] = DELETED, datetime.now().strftime(TIME)
+            save(tasks)
+            return
         before = task["note"]
         if args.status == "needs-you" and task["status"] != "needs-you" and not args.details:
             parser.error("needs-you requires --details: the user answers from the popup, without this conversation")

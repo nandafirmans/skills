@@ -156,6 +156,20 @@ class TaskTest(unittest.TestCase):
         self.run_task("start")
         self.assertIn("Delegate", self.run_task("remind").stdout)
 
+    def test_a_deleted_task_is_hidden_and_its_id_is_not_used_again(self):
+        for name in ("Keep", "Drop"):
+            self.run_task("add", name, "--group", "lib", "--details", DETAILS, "--you", "do it")
+        self.assertEqual(self.run_task("delete", "2").returncode, 0)
+        self.assertNotIn("Drop", self.run_task("list", "--all").stdout)
+        before = self.file.read_text()
+        result = self.run_task("set", "2", "--status", "doing")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("the user deleted task 2", result.stderr)
+        self.assertNotEqual(self.run_task("delete", "9").returncode, 0)
+        self.assertEqual(self.file.read_text(), before)
+        self.assertIn("do not add again: 2 Drop\n", self.run_task("start").stdout)
+        self.assertTrue(self.run_task("add", "New", "--group", "lib", "--details", DETAILS, "--you", "do it").stdout.startswith("3 "))
+
     def test_unknown_task_fails_and_changes_nothing(self):
         self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")
         before = self.file.read_text()
