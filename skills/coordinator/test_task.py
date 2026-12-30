@@ -100,6 +100,22 @@ class TaskTest(unittest.TestCase):
         log.unlink()
         self.assertIn("dev-1: gone", self.run_task("show", "2").stdout)
 
+    def test_a_codex_conversation_can_be_reopened(self):
+        folder = self.file.parent.parent
+        log = folder / ".codex/sessions/2026/12/30/rollout-2026-12-30T10-00-00-abc-1.jsonl"
+        log.parent.mkdir(parents=True)
+        log.write_text('{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":54000,"cached_input_tokens":50000}}}}\n')
+        stub = folder / "herdr"
+        stub.write_text(f'#!/bin/sh\n[ $2 = get ] && echo \'{{"result":{{"agent":{{"agent":"codex","agent_session":{{"value":"abc-1"}},"cwd":"{folder}"}}}}}}\' || echo Summary: fixed\n')
+        stub.chmod(0o755)
+        self.env["HOME"] = str(folder)
+        self.run_task("add", "Label", "--group", "lib", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("report", "dev-1")
+        self.assertIn(f"dev-1: codex resume abc-1 in {folder} (54k tokens)", self.run_task("show", "1").stdout)
+        with log.open("a") as file:
+            file.write('{"type":"compacted","payload":{}}\n')
+        self.assertIn("dev-1: gone", self.run_task("show", "1").stdout)
+
     def test_every_new_task_names_its_group(self):
         self.assertNotEqual(self.run_task("add", "One", "--details", DETAILS, "--you", "do it").returncode, 0)
         self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")

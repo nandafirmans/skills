@@ -8,8 +8,9 @@ import sys
 import time
 from pathlib import Path
 
-LOW, OUT = 80, 95  # percent used: from LOW on the work moves to the other agent, from OUT on the coordinator too
+LOW, OUT = 80, 95  # percent used: from LOW on the work moves to another agent, from OUT on the coordinator too
 FILE = Path(os.environ.get("COORDINATOR_USAGE") or Path.home() / ".local/state/coordinator/claude-usage.json")
+CODEX = Path.home() / ".codex/sessions"
 LABELS = {"five_hour": "5 hours", "seven_day": "7 days"}
 
 
@@ -52,10 +53,33 @@ def omp():
         return []
 
 
+def codex():
+    """Read the limits Codex noted with its last reply on this machine; it has no command that prints them."""
+    try:
+        files = sorted(CODEX.glob("*/*/*/*.jsonl"), key=lambda file: file.stat().st_mtime, reverse=True)
+        for file in files[:5]:  # the newest ones may hold no reply yet
+            with open(file, "rb") as log:
+                log.seek(max(0, file.stat().st_size - 1_000_000))
+                for line in reversed(log.read().splitlines()):
+                    if b'"rate_limits":{' not in line.replace(b" ", b""):
+                        continue
+                    try:
+                        limits = json.loads(line)["payload"]["rate_limits"]
+                        windows = [limits[name] for name in ("primary", "secondary") if limits.get(name)]
+                        found = [(f"{w['window_minutes'] // 1440} days" if w["window_minutes"] >= 1440 else f"{w['window_minutes'] // 60} hours", w["used_percent"], w["resets_at"]) for w in windows]
+                    except (ValueError, KeyError, TypeError):
+                        continue  # a cut line, or one that only quotes the words
+                    if found:
+                        return found
+    except OSError:
+        pass
+    return []
+
+
 def lines():
     """Return the level of each side, and one printable line for each."""
     levels, text = [], []
-    for side, limits in (("claude", claude()), ("omp", omp())):
+    for side, limits in (("claude", claude()), ("omp", omp()), ("codex", codex())):
         limits = [(label, used if resets > time.time() else 0, resets) for label, used, resets in limits]
         top = max((used for _, used, _ in limits), default=None)
         level = "unknown" if top is None else "out" if top >= OUT else "low" if top >= LOW else "ok"

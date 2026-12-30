@@ -20,7 +20,7 @@ class UsageTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
-        self.env = os.environ | {"COORDINATOR_USAGE": str(self.folder / "state/usage.json"), "COORDINATOR_TASKS": str(self.folder / "state/tasks.md"), "HERDR_PANE_ID": "w1:p1", "PATH": f"{self.folder}:/usr/bin:/bin"}
+        self.env = os.environ | {"COORDINATOR_USAGE": str(self.folder / "state/usage.json"), "COORDINATOR_TASKS": str(self.folder / "state/tasks.md"), "HERDR_PANE_ID": "w1:p1", "HOME": str(self.folder), "PATH": f"{self.folder}:/usr/bin:/bin"}
         self.omp(10)
 
     def omp(self, used):
@@ -38,7 +38,7 @@ class UsageTest(unittest.TestCase):
         return [line.split()[1] for line in self.run_script().splitlines()]
 
     def test_levels_follow_the_fullest_window(self):
-        self.assertEqual(self.levels(), ["unknown", "ok"])
+        self.assertEqual(self.levels(), ["unknown", "ok", "unknown"])
         for five, seven, level in ((79, 10, "ok"), (80, 10, "low"), (94, 10, "low"), (94, 95, "out")):
             self.run_script("save", data=claude(five, seven))
             self.assertEqual(self.levels()[0], level)
@@ -61,6 +61,21 @@ class UsageTest(unittest.TestCase):
     def test_a_failing_omp_is_unknown(self):
         (self.folder / "omp").write_text("#!/bin/sh\necho broken\nexit 1\n")
         self.assertEqual(self.levels()[1], "unknown")
+
+    def test_codex_limits_come_from_its_newest_reply(self):
+        folder = self.folder / ".codex/sessions/2026/12/30"
+        folder.mkdir(parents=True)
+
+        def reply(used):
+            return json.dumps({"payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": used, "window_minutes": 300, "resets_at": SOON}, "secondary": None}}}) + "\n"
+
+        (folder / "a.jsonl").write_text(reply(10) + reply(85) + '{"payload": {"text": "rate_limits"}}\n')
+        os.utime(folder / "a.jsonl", (SOON - 9000, SOON - 9000))
+        (folder / "b.jsonl").write_text('{"type": "session_meta", "payload": {}}\n')
+        self.assertIn("codex: low (5 hours 85%", self.run_script())
+        self.omp(95)
+        self.run_script("save", data=claude(97, 10))
+        self.assertNotIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))  # it never moves to Codex
 
     def test_the_reminder_shows_usage_only_from_low_on(self):
         self.assertNotIn("[usage]", self.run_script("remind", script="task.py"))

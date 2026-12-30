@@ -83,7 +83,7 @@ def version():
 
 
 def context(transcript):
-    """Return how many tokens a Claude Code or OMP conversation holds, from its last reply; 0 when that is not known."""
+    """Return how many tokens a Claude Code, OMP or Codex conversation holds, from its last reply; 0 when that is not known."""
     try:
         with open(transcript, "rb") as file:
             file.seek(max(0, os.path.getsize(transcript) - 4_000_000))  # the end is enough, and these files grow large
@@ -91,14 +91,17 @@ def context(transcript):
     except (OSError, TypeError):
         return 0
     for line in reversed(lines):
-        if b'"usage"' not in line and b'"compact_boundary"' not in line:
+        if not any(key in line for key in (b'"usage"', b'"compact_boundary"', b'"token_count"', b'"compacted"')):
             continue
         try:
             entry = json.loads(line)
         except ValueError:
             continue  # the first line may be cut
-        if entry.get("subtype") == "compact_boundary":
+        if entry.get("subtype") == "compact_boundary" or entry.get("type") == "compacted":
             return 0  # the last reply is from before the summary
+        event = entry.get("payload") or {}
+        if entry.get("type") == "event_msg" and event.get("type") == "token_count" and event.get("info"):
+            return event["info"]["last_token_usage"]["input_tokens"]  # Codex; the cached ones are part of it
         message = entry.get("message") or {}
         used = message.get("usage") if "assistant" in (entry.get("type"), message.get("role")) and not entry.get("isSidechain") else None
         if used:
@@ -132,14 +135,15 @@ def resumable(task_id):
     file = sessions(task_id)
     for line in file.read_text().splitlines() if file.exists() else []:
         name, side, session, cwd = line.split("\t")
-        path = session if session.startswith("/") else next((Path.home() / ".claude/projects").glob(f"*/{session}.jsonl"), "")
+        folder, pattern = (".codex/sessions", f"*/*/*/rollout-*-{session}.jsonl") if side == "codex" else (".claude/projects", f"*/{session}.jsonl")
+        path = session if session.startswith("/") else next((Path.home() / folder).glob(pattern), "")
         tokens = context(path)
         if not Path(cwd).is_dir() or not tokens:
             yield f"{name}: gone, start a new worker"
         elif tokens >= FULL:
             yield f"{name}: too long ({tokens // 1000}k tokens), start a new worker"
         else:
-            yield f"{name}: {side} --resume={session} in {cwd} ({tokens // 1000}k tokens)"
+            yield f"{name}: {side} {'resume ' if side == 'codex' else '--resume='}{session} in {cwd} ({tokens // 1000}k tokens)"
 
 
 def report(name):
@@ -175,7 +179,7 @@ def remind(side=None, tokens=0):
             "Tasks that are `needs-you` move along, so do not wait for their answers."
         )
     if "low" in levels or "out" in levels:
-        own = dict(zip(("claude", "omp"), levels))
+        own = dict(zip(("claude", "omp"), levels))  # Codex only works, it never coordinates
         move = own.pop(side, None) == "out" and "out" not in own.values()
         print(f"[usage] {' | '.join(text)}. " + (
             "Your own side is out: once this message is in the task list, do nothing else but Move the coordinator, under Usage in the coordinator skill. The new coordinator hands off the workers."
