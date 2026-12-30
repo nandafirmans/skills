@@ -22,15 +22,15 @@ class TaskTest(unittest.TestCase):
 
     def test_add_change_and_list(self):
         self.assertEqual(self.run_task("list").stdout, "")
-        self.run_task("add", "Fix a | b\nnow", "--details", DETAILS, "--you", "do it")
-        self.run_task("add", "Second", "--status", "doing", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Fix a | b\nnow", "--group", "lib", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Second", "--group", "lib", "--status", "doing", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
         self.run_task("set", "2", "--status", "needs-you", "--note", "approve the commit", "--details", DECISION)
         lines = self.run_task("list").stdout.splitlines()
         self.assertTrue(lines[0].startswith("2 | needs-you | Second | approve the commit | dev-1 | w1:p1 | "))
         self.assertTrue(lines[1].startswith("1 | todo | Fix a | b now | "))
 
     def test_old_done_tasks_are_kept_but_hidden(self):
-        self.run_task("add", "Old", "--status", "done", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Old", "--group", "lib", "--status", "done", "--details", DETAILS, "--you", "do it")
         text = self.file.read_text()
         stamp = text.splitlines()[-1].split("|")[7].strip()
         self.file.write_text(text.replace(stamp, "2020-01-01 10:00"))
@@ -38,7 +38,7 @@ class TaskTest(unittest.TestCase):
         self.assertIn("Old", self.run_task("list", "--all").stdout)
 
     def test_needs_you_takes_details_and_options_until_the_next_question(self):
-        self.run_task("add", "One", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")
         self.assertNotEqual(self.run_task("set", "1", "--status", "needs-you", "--note", "push?").returncode, 0)
         self.assertEqual(self.run_task("set", "1", "--status", "needs-you", "--note", "push?", "--details", DECISION, "--option", "Push a | b", "--option", "Wait").returncode, 0)
         shown = self.run_task("show", "1").stdout
@@ -51,7 +51,7 @@ class TaskTest(unittest.TestCase):
 
     def test_queued_tasks_are_listed_between_running_and_later_ones(self):
         for status in ("todo", "queued", "doing"):
-            self.run_task("add", status, "--status", status, "--details", DETAILS, "--you", "do it")
+            self.run_task("add", status, "--group", "lib", "--status", status, "--details", DETAILS, "--you", "do it")
         self.assertEqual([line.split(" | ")[1] for line in self.run_task("list").stdout.splitlines()], ["doing", "queued", "todo"])
 
     def test_rows_from_before_details_still_load(self):
@@ -88,8 +88,8 @@ class TaskTest(unittest.TestCase):
         stub.write_text(f"#!/bin/sh\n[ $2 = get ] && echo '{agent}' || echo Summary: fixed\n")
         stub.chmod(0o755)
         for name in ("Label", "Price"):  # one brief can hold several related tasks
-            self.run_task("add", name, "--worker", "dev-1, rev-1", "--details", DETAILS, "--you", "do it")
-        self.run_task("add", "Closed", "--status", "done", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+            self.run_task("add", name, "--group", "lib", "--worker", "dev-1, rev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Closed", "--group", "lib", "--status", "done", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
         self.run_task("report", "dev-1")
         self.run_task("report", "dev-1")
         for number in ("1", "2"):
@@ -100,13 +100,21 @@ class TaskTest(unittest.TestCase):
         log.unlink()
         self.assertIn("dev-1: gone", self.run_task("show", "2").stdout)
 
+    def test_every_new_task_names_its_group(self):
+        self.assertNotEqual(self.run_task("add", "One", "--details", DETAILS, "--you", "do it").returncode, 0)
+        self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")
+        self.run_task("set", "1", "--note", "found more")
+        self.assertTrue(self.run_task("list").stdout.endswith(" | lib\n"))
+        self.run_task("set", "1", "--group", "several repos")
+        self.assertTrue(self.run_task("list").stdout.endswith(" | several repos\n"))
+
     def test_every_task_needs_details(self):
-        self.assertNotEqual(self.run_task("add", "Bare").returncode, 0)
+        self.assertNotEqual(self.run_task("add", "Bare", "--group", "lib").returncode, 0)
         self.assertEqual(self.run_task("list").stdout, "")
 
     def test_each_task_keeps_its_conversation(self):
-        self.assertNotEqual(self.run_task("add", "One", "--details", DETAILS).returncode, 0)
-        self.run_task("add", "One", "--details", DETAILS, "--you", "fix a | b", "--note", "dev-1 is on it")
+        self.assertNotEqual(self.run_task("add", "One", "--group", "lib", "--details", DETAILS).returncode, 0)
+        self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "fix a | b", "--note", "dev-1 is on it")
         self.run_task("set", "1", "--you", "also\non mobile", "--reply", "Added, same branch")
         self.run_task("set", "1", "--details", DETAILS.replace("Not started", "Implemented"), "--note", "dev-1 is on it")
         self.run_task("set", "1", "--status", "doing", "--note", "in review")
@@ -135,10 +143,10 @@ class TaskTest(unittest.TestCase):
         self.assertNotIn("updated", run("remind"))
 
     def test_a_new_coordinator_takes_over_the_open_tasks(self):
-        self.run_task("add", "Open", "--status", "doing", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
-        self.run_task("add", "Finished", "--status", "done", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Open", "--group", "lib", "--status", "doing", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Finished", "--group", "lib", "--status", "done", "--details", DETAILS, "--you", "do it")
         self.env["HERDR_PANE_ID"] = "w2:p2"
-        self.run_task("add", "Other", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "Other", "--group", "lib", "--details", DETAILS, "--you", "do it")
         self.env["HERDR_PANE_ID"] = "w3:p3"
         self.assertIn("Open", self.run_task("start", "--from", "w1:p1").stdout)
         owners = [line.split(" | ")[5] for line in sorted(self.run_task("list", "--all").stdout.splitlines())]
@@ -149,24 +157,24 @@ class TaskTest(unittest.TestCase):
         self.assertIn("Delegate", self.run_task("remind").stdout)
 
     def test_unknown_task_fails_and_changes_nothing(self):
-        self.run_task("add", "One", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")
         before = self.file.read_text()
         self.assertNotEqual(self.run_task("set", "9", "--status", "done").returncode, 0)
         self.assertEqual(self.file.read_text(), before)
 
     def test_writes_at_the_same_time_all_land(self):
-        jobs = [subprocess.Popen([sys.executable, "-B", SCRIPT, "add", f"T{n}", "--details", DETAILS, "--you", "do it"], env=self.env, stdout=subprocess.DEVNULL) for n in range(12)]
+        jobs = [subprocess.Popen([sys.executable, "-B", SCRIPT, "add", f"T{n}", "--group", "lib", "--details", DETAILS, "--you", "do it"], env=self.env, stdout=subprocess.DEVNULL) for n in range(12)]
         self.assertEqual([job.wait() for job in jobs], [0] * 12)
         ids = [line.split(" | ")[0] for line in self.run_task("list").stdout.splitlines()]
         self.assertEqual(sorted(map(int, ids)), list(range(1, 13)))
 
 
     def test_rejects_unstructured_or_incomplete_details_without_saving(self):
-        invalid = self.run_task("add", "One", "--details", "Free text", "--you", "do it")
+        invalid = self.run_task("add", "One", "--group", "lib", "--details", "Free text", "--you", "do it")
         self.assertNotEqual(invalid.returncode, 0)
         self.assertIn("For: <text>", invalid.stderr)
         self.assertEqual(self.run_task("list").stdout, "")
-        self.run_task("add", "One", "--details", DETAILS, "--you", "do it")
+        self.run_task("add", "One", "--group", "lib", "--details", DETAILS, "--you", "do it")
         before = self.file.read_text()
         incomplete = DETAILS.replace("Checked: Not run", "Checked:")
         result = self.run_task("set", "1", "--details", incomplete, "--note", "new note")

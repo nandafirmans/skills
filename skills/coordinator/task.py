@@ -17,7 +17,8 @@ sys.dont_write_bytecode = True  # no __pycache__ in the skill folder
 import usage
 
 FILE = Path(os.environ.get("COORDINATOR_TASKS") or Path.home() / ".local/state/coordinator/tasks.md")
-FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options", "log"]
+FIELDS = ["id", "status", "task", "note", "worker", "coordinator", "updated", "details", "options", "log", "group"]
+SHOWN = [*FIELDS[:7], "group"]  # what one line of the list holds
 SKILL = Path(__file__).resolve().with_name("SKILL.md")
 REMINDER = (
     "[coordinator] Delegate: hand work to a worker, do not do it yourself. Answer questions and report directly. "
@@ -42,7 +43,7 @@ def load():
     if not FILE.exists():
         return []
     rows = [cells(line) for line in FILE.read_text().splitlines() if line.startswith("|")]
-    # Rows written before details, options and the log existed are shorter.
+    # Rows written before details, options, the log and the group existed are shorter.
     return [dict.fromkeys(FIELDS, "") | dict(zip(FIELDS, row)) for row in rows if 7 <= len(row) <= len(FIELDS) and row[0].isdigit()]
 
 
@@ -214,6 +215,7 @@ def main():
         command.add_argument("--option", action="append", help="one answer the user can pick; repeat it, recommended one first")
         command.add_argument("--you", action="append", required=command is add, help="what the user said about this task, in their words")
         command.add_argument("--reply", help="what you answered them; without it, a new note is logged")
+        command.add_argument("--group", required=command is add, help="short name of the repo it is about, or 'several repos'")
         command.add_argument("--worker", help="herdr agent name of the worker on it")
     start = commands.add_parser("start", help="note that this pane read the current skill, then print the list")
     start.add_argument("--from", dest="old", metavar="PANE", help="take over the open tasks of the coordinator in that pane")
@@ -249,12 +251,12 @@ def main():
         week = (datetime.now() - timedelta(days=7)).strftime(TIME)
         for task in sorted(load(), key=lambda task: STATUSES.index(task["status"])):
             if args.all or task["status"] != "done" or task["updated"] >= week:
-                print(" | ".join(task[field] for field in FIELDS[:7]))
+                print(" | ".join(task[field] for field in SHOWN))
         return
 
     if args.command == "show":
         task = next((t for t in load() if t["id"] == args.id), None) or parser.error(f"no task {args.id}")
-        for field in FIELDS:
+        for field in [*SHOWN, *(name for name in FIELDS if name not in SHOWN)]:
             print(f"{field}: {task[field].replace(BREAK, chr(10) + '  ')}")
         if earlier := list(resumable(task["id"])):
             print("conversations:", *earlier, sep="\n  ")
@@ -274,7 +276,7 @@ def main():
             parser.error("needs-you requires --details: the user answers from the popup, without this conversation")
         if args.status or args.note:
             task["options"] = ""  # they answered the earlier question
-        for field in ("task", "status", "note", "worker"):
+        for field in ("task", "status", "note", "worker", "group"):
             value = getattr(args, field)
             if value is not None:
                 task[field] = clean(value).replace(BREAK, " ")
@@ -296,7 +298,7 @@ def main():
         task["coordinator"] = os.environ.get("HERDR_PANE_ID", "")
         task["updated"] = now
         save(tasks)
-    print(" | ".join(task[field] for field in FIELDS[:7]))
+    print(" | ".join(task[field] for field in SHOWN))
 
 
 if __name__ == "__main__":
