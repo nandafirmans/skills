@@ -82,6 +82,7 @@ Run `/coordinator` in an agent inside a herdr pane. It hands tasks to worker age
 - **Backlog:** ideas are filed with whichever backlog skill the session has, without starting work.
 - **No code edits:** in Claude Code and OMP, a hook blocks the coordinator's edits, builds, tests and git writes, except in the backlog and in temporary files. Other agents only get the instruction. The OMP hook is an extension that is not in this repo.
 - **Roles:** developer, reviewer and investigator are in [`roles/`](skills/coordinator/roles); `<repo>/.coordinator/roles/<role>.md` replaces or adds one.
+- **Several repos:** a task that spans repos, such as micro frontends and their shared library, stays one task with one developer and one branch name in every repo, and an order to ship covers them all.
 - **Limits:** up to 2 developers, 2 reviewers and 1 investigator at work at once; other jobs wait their turn. One writer per checkout, and worker questions come back to you.
 
 ## License

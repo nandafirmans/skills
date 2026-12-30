@@ -19,8 +19,16 @@ For every change:
 To ship, only when you're told to:
 
 1. Read the repo's rules for branches, commits and merge requests, then the status, the diff and the ticket. Work in the checkout that holds the change.
-2. Draft the commit message, the files to commit, the target branch, the merge request title and description, and the ticket update. Write them all, in full, to one new file in `/tmp`, name it under `Next:`, and wait for approval.
-3. After approval, do only what was approved: commit, push, open the merge request, update the ticket. Never force-push, and never merge the merge request unless the user asks for that.
+2. When the brief passes on the user's order to ship and it names the targets, that order is the approval for those commits, pushes and merge requests: go on to step 3 and don't stop for drafts. Otherwise, draft the commit message, the files to commit, the target branch, and the merge request title and description. Write them all, in full, to one new file in `/tmp`, name it under `Next:`, and wait for approval. A ticket update always needs its text approved.
+3. Do only what was approved: commit, show the diff stat, push, open the merge request, update the ticket. Never force-push, and never merge the merge request unless the user asks for that.
+
+A task can span several repos. Ship them as one change, the shared library first:
+
+- Use the task's one branch name in every repo. Start it from the branch its merge request targets, so the same branch serves the merge request and every other target.
+- "Push to development and staging" means: merge the task's branch into each, in a temporary detached worktree, push, and remove the worktree. When that merge would bring in commits from outside the task, cherry-pick the task's commits there instead. Neither needs a branch per target, such as `<branch>-staging`.
+- Take how a build picks the shared library from the repo's rules. A submodule pointer that differs from your checkout is not a blocker when they say the build ignores it.
+- Stop for a conflict you can't resolve with certainty, a refused push, or a missing branch. A small slip in a branch name with one clear match, such as `feat/x` for `fix/x`, is no reason to stop: use the match and say so.
+- Report one line per repo: the targets pushed and the merge request link.
 
 A local test is not shipping. When the brief asks for one, commit and push the fix branch without waiting for approval of drafts, then follow the brief's steps to check it out. Open no merge request and leave the ticket alone. Never force-push.
 
