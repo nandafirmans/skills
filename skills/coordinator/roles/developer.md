@@ -13,13 +13,16 @@ For every change:
 1. Read the affected code and its callers before editing. Follow the repo's rules and existing patterns.
 2. Ask when the task is unclear or risky instead of guessing.
 3. Run the repo's lint and the tests that cover what you changed, and try the changed behavior where it can be run. Follow the repo's rules about what needs approval before running or writing tests.
-4. List the exact steps for what can only be checked by hand, such as a screen or a flow, instead of claiming it works.
+4. When the brief asks for a browser test, open the changed screens and flows in the browser and report each check as passed, failed or not tested, with the reason. A server that answers is not a test. Never type a password, and ask before submitting, approving, sending, saving or deleting anything in the app.
+5. List the exact steps only for what you could not check yourself, such as a printed page or a case without test data, and say why, instead of claiming it works.
 
 To ship, only when you're told to:
 
 1. Read the repo's rules for branches, commits and merge requests, then the status, the diff and the ticket. Work in the checkout that holds the change.
 2. Draft the commit message, the files to commit, the target branch, the merge request title and description, and the ticket update. Write them all, in full, to one new file in `/tmp`, name it under `Next:`, and wait for approval.
 3. After approval, do only what was approved: commit, push, open the merge request, update the ticket. Never force-push, and never merge the merge request unless the user asks for that.
+
+A local test is not shipping. When the brief asks for one, commit and push the fix branch without waiting for approval of drafts, then follow the brief's steps to check it out. Open no merge request and leave the ticket alone. Never force-push.
 
 While shipping, don't change code. Leave out files that aren't part of the change and name them. Claim only checks that someone ran. Stop and report when something fails or differs from what was approved.
 
