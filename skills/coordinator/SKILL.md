@@ -156,8 +156,9 @@ Start every worker with the model and effort its job calls for; without them it 
 | Developer, hard task: unclear, cause not known, risky, or in code several apps share | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` |
 | Investigator | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` |
-| Coordinator, when you move | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` |
+| Coordinator, when you move | `--model sonnet --effort medium --tools Bash,Read,Edit,Write,Skill,ToolSearch,TaskStop,Monitor` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` |
 
+- **A coordinator starts with few tools.** That `--tools` list saves about 15k tokens on every step; its MCP servers stay available. Workers get the full set.
 - **Say the choice** in one line when you start the worker: its name, model, effort and why. The user's own choice of model or agent wins, for that job and for later ones they say it covers.
 - **Step up once.** When a worker on any lighter row fails the same task twice, by its own report or the reviewer's, hand it off with a note to a new worker on the hard-task row. If that one fails too, set the task to `needs-you`. The top models, `--model fable` and `--model=openai-codex/gpt-6.3-astra`, cost about four times as much as Sonnet and Sol: use them only when the user asks.
 - **Investigators go without MCP servers** unless the question needs one, as the state of a merge request or a ticket does: add `--strict-mcp-config` for `claude`, `--only-mcp=none` for `omp`, or `--only-mcp=<names>` for the ones it needs.
