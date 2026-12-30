@@ -78,7 +78,7 @@ Run `/coordinator` in an agent inside a herdr pane. It hands tasks to worker age
 
 - **Task list:** it keeps every task, its step and its worker in `~/.local/state/coordinator/tasks.md`, so a new session knows what is open. Each task carries the full story and its own conversation, and one that needs you has answers to pick from. In Claude Code, a running coordinator reloads the skill by itself after an update. The [herdr popup](https://github.com/nandafirmans/herdr-plugins) shows it.
 - **Sources:** reviews and tickets come from whatever connectors and CLIs the session has.
-- **Review:** non-trivial code changes get a second, read-only agent before you see them, and risky ones a rerun of the tests by another agent.
+- **Review:** non-trivial code changes get a second, read-only agent before you see them, and after it the developer reruns the tests on risky ones. Only developers test.
 - **Backlog:** ideas are filed with whichever backlog skill the session has, without starting work.
 - **No code edits:** in Claude Code and OMP, a hook blocks the coordinator's edits, builds, tests and git writes, except in the backlog and in temporary files. Other agents only get the instruction. The OMP hook is an extension that is not in this repo.
 - **Roles:** developer, reviewer and investigator are in [`roles/`](skills/coordinator/roles); `<repo>/.coordinator/roles/<role>.md` replaces or adds one.
