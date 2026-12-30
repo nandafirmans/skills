@@ -14,6 +14,8 @@ QUOTED = re.compile(r"""'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)""", re.S)
 VARIABLE = re.compile(r"\$\{?(\w+)\}?")
 ASSIGN = re.compile(r"(\w+)=(.*)", re.S)
 SKIP = {"rtk", "proxy", "sudo", "env", "time", "nohup", "command", "exec", "xargs", "timeout", "do", "then", "else", "if", "while", "!", "{"}
+RTK_WRAPPERS = {"run", "bypass", "err", "test", "summary"}  # rtk <one of these> <another command>
+RTK_BUILDS = {"lint", "format", "next", "playwright"}  # its own names for tools that RUNNERS lists
 SHELLS = {"bash", "sh", "zsh"}
 LOOK = {"--version", "-v", "-V", "version", "--help", "-h", "help", "ls", "list", "view", "info", "outdated", "why", "audit", "config", "env", "metadata", "tree", "search", "ps", "images", "logs"}
 RUNNERS = {"npm", "npx", "pnpm", "yarn", "bun", "bunx", "tsc", "eslint", "prettier", "jest", "vitest", "pytest", "webpack", "vite", "make", "cmake", "cargo", "go", "gradle", "gradlew", "mvn", "dotnet", "docker"}
@@ -145,10 +147,18 @@ def simple(command, cwd, documents):
     """Return what the coordinator should not do in a command without substitutions, or ""."""
     for words, targets, fed in segments(command, cwd, documents):
         while words and (words[0] in SKIP or words[0].startswith("-") or ASSIGN.fullmatch(words[0]) or re.fullmatch(r"[\d.]+[smh]?", words[0])):
-            words = words[1:]
+            rtk, words = words[0] == "rtk", words[1:]
+            if rtk and words and words[0] in RTK_WRAPPERS:
+                words = words[1:]
+            elif rtk and words and words[0] in RTK_BUILDS:
+                words = ["eslint", *words[1:]]
         if any(not free(target, cwd) for target in targets):
             return FILES
         if not words:
+            continue
+        if len(words) == 1 and " " in words[0]:  # rtk run "npm test"
+            if what := work(words[0], cwd):
+                return what
             continue
         name, args = os.path.basename(words[0]), words[1:]
         plain = [arg for arg in args if not arg.startswith("-")]
