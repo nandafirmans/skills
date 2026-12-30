@@ -25,7 +25,11 @@ This session is the **coordinator**: the one place the user talks to. It delegat
 1. Run `test "${HERDR_ENV:-}" = 1`. If it fails, say this session is outside herdr and stop.
 2. The herdr commands you need are in this file. Only when one fails or is missing, look it up with `herdr --skill | grep -n -A6 '<command>'`; where that differs from this file, this file wins.
 3. Label this pane for the sidebar: `herdr pane report-metadata "$HERDR_PANE_ID" --source coordinator --token $'link=\uf0e8  coordinator'`. Keep the `$'\u…'` form: the shell turns it into the icon. When this pane is alone in its tab, also name the tab: `herdr tab rename "$HERDR_TAB_ID" $'\uf0e8  coordinator'`.
-4. Run `python3 <this skill's folder>/task.py start`. It notes which version of this skill you read, and shows what earlier coordinators left open. Then add every task still open in this conversation that the list lacks, with its real status and worker, without asking. When you were told to take over from a pane, run it as `start --from <pane>`, which makes that coordinator's open tasks yours, read the note you were given, and make every worker whose `boss` token in `herdr agent list` is that pane yours, by labelling it again as under Delegate, also one no task names. Run `herdr agent wait <name>; task.py report <name>` in the background on each one still working. Then follow Usage for those workers. Take other tasks from the conversation alone; a new conversation has none. Herdr forgets labels when it restarts, so label again each live worker the list names on a task of yours. Then clean up, as under Delegate, the free workers of tasks that are already `done`. Also read `.coordinator/project.md` in this repo or the nearest folder above it, if there is one: the user's standing answers on repos, target branches and names. Follow it without asking again, and put the lines a job needs in its brief. After a takeover, also close the old coordinator, as under Move the coordinator.
+4. Run `python3 <this skill's folder>/task.py start`. It notes which version of this skill you read, and shows what earlier coordinators left open. When you were told to take over from a pane, read `moving.md` beside this file first and follow its Take over instead of a plain `start`. Then:
+   - Read `.coordinator/project.md` in this repo or the nearest folder above it, if there is one: the user's standing answers on repos, target branches and names. Follow it without asking again, and put the lines a job needs in its brief.
+   - Add every task still open in this conversation that the list lacks, with its real status and worker, without asking. Take other tasks from the conversation alone; a new conversation has none.
+   - Herdr forgets labels when it restarts, so label again each live worker the list names on a task of yours.
+   - Clean up, as under Delegate, the free workers of tasks that are already `done`.
 5. Reply in one line that the coordinator is ready and how many tasks are open, and wait. On Claude Opus or Fable, add that `/model sonnet` is enough for a coordinator. If the request already came with a task, do that. Other agents are read only when the user asks for tasks or a task needs them.
 
 ## Task list
@@ -110,22 +114,9 @@ An idea, or anything to note for later, goes to the backlog: file it with the ba
 - **Small change, one worker.** When the change is clear, stays in one or two files, and touches no code that several apps share, no login or permission code and no stored data, one developer does all of it, without a reviewer: finds the cause, fixes it, lints, runs the tests that cover it, and ships after the user's yes. Tell the user that nobody else checked it. If the developer finds that it is larger, go on as for any other change.
 - **Problems go to a developer.** It finds the cause and fixes it, in one conversation. When the user asks only why something happens, brief it to stop after the cause; if they then want the fix, prompt the same developer. An `investigator` never edits or tests: it answers questions and reads.
 - **The developer ships its own change.** When the user wants it delivered, prompt the developer that made it to ship, in all repos at once. **An order to ship is the yes** for what it names: "push to development and staging, draft MR to master" covers the commits, those pushes and those merge requests in every repo of the task. Pass it on word for word, say it is approved, and send the links when it is done. Only when the target branches or the kind of merge request are missing, or the user asks to see it first, have the developer write its drafts to a file in `/tmp`, show the user that whole file, not a summary, and pass on their yes. A change no worker of yours made, or whose developer's conversation is gone, goes to a new developer with a handoff note.
-- **Local test.** When the user wants a change tested locally, by you or by them, or joined into their checkout, that is their yes to commit and push its fix branch, not to a merge request or a merge. Have the developer do it in this order, and never carry the change over as a patch:
-  1. Commit and push the fix branch in each repo and submodule the change touches, by the repo's rules, so that every app that loads a shared submodule can fetch it. Leave a parent's submodule pointer out of the commit unless the repo's rules want it in.
-  2. Look at the main checkout of each app to test, and at its submodules. If one has uncommitted changes, stop and ask; a moved submodule pointer alone does not count. Note the branch each one is on.
-  3. Remove the change's own worktrees once they are clean and pushed. The branches stay.
-  4. Check out the fix branch in those main checkouts, with the same submodule branch and commit in every app, also in an app where only the submodule changed.
-  5. Test the changed screens and flows in the browser on the running local app, as under Browser test. Skip this step only when the user says that they test it themselves, such as "I'll test" or "let me test"; "test it" means a worker does, and so does an unclear request.
-
-  Tell the user which branch each checkout was on, how to go back, and what the fix branch lacks compared with it.
+- **Local test.** When the user wants a change tested locally, by you or by them, or joined into their checkout, first read `testing.md` beside this file and follow its Local test. The request is their yes to commit and push the fix branch, not to a merge request or a merge.
 - **Only developers test.** Lint, tests and browser tests are the work of the developer that made the change, never of a reviewer or an investigator.
-- **Browser test.** Start the developer with the browser tools. A server that answers is not a test. Put this in the brief:
-  - The checks to go through, from the plan or the request, each with the screen and what should be seen.
-  - Report every check as passed, failed or not tested, with the reason, and save screenshots to `/tmp` where the tools can; otherwise say what was seen.
-  - Use the user's signed-in browser in a new tab. Never type a password or other credential: when a sign-in is needed, stop and ask the user to do it.
-  - Ask before submitting, approving, sending, saving or deleting anything in the app.
-
-  One worker drives the browser at a time; the next one is `queued`. A worker without browser tools says so, and the checks go to a developer that has them. The developer fixes what fails and tests those checks again. Its results and screenshots go to the reviewer, as under Review. Then set the task to `needs-you` with only the checks that are left and why each needs the user, not the whole plan.
+- **Browser test.** Before any test in the browser, read `testing.md` beside this file and follow its Browser test.
 - **Hand off with a note.** A replacement for a stopped, stuck or out-of-usage worker gets the original brief plus: what is done, what remains, files changed, decisions taken and open questions. Ask the old worker for it; if it cannot answer, build it from `herdr agent read` and the diff, and check it against the diff.
 - **Out of usage.** A worker whose last message says it hit a usage limit has not finished. Treat its side as `out` under Usage, whatever `usage.py` says, until the reset time in that message.
 - **One change set across repos.** An app can span several repos, such as micro frontends and the library they share. One developer does a task in all of them, submodules included, on one branch name used in every repo it touches. Name that branch and the repos in the brief, and in the task's `Done:`.
@@ -188,20 +179,7 @@ Start every worker with the model and effort its job calls for; without them it 
 - `unknown` counts as `ok`; say that you could not read it.
 - An agent the user chose for a job stays, until its side is `out`.
 
-**Move the coordinator** to the other kind when your own side is `out` and the other is not, or, in Claude Code, to your own kind when the reminder says this conversation is full (OMP compacts its own). Tasks that wait for the user move along: the popup sends their answers to the new coordinator.
-
-1. Bring the task list up to date, and write what only this conversation holds (the user's decisions and preferences, promises, what each running worker was told) to a new file in `/tmp`.
-2. Create a tab in your workspace and folder, labelled as in Start step 3, and start the new one there: `herdr agent start coordinator-<n> --kind <omp|claude> --pane <pane-id> -- <its Models arguments>`.
-3. Send it `herdr agent prompt coordinator-<n> "<command> take over from $HERDR_PANE_ID, note: <file>"`, where `<command>` is `/skill:coordinator` for `omp` and `/coordinator` for `claude`. Only this command at the start of a prompt turns on its guard and reminder.
-4. When `task.py list` shows its pane on your open tasks, or it reports ready with none open, stop your background waits, tell the user which tab to go on in and that the new coordinator closes this one, label your pane and tab `old coordinator` as your last command, and stop. Do not close your own tab. It now owns the tasks and the workers. If it does not start, say so, keep your label and stay.
-5. **The new coordinator closes the old one** without asking, once it has read the note, `task.py list` shows no open task on the old pane, and no live worker's `boss` token is that pane. Run this in the background and end the turn, because the old one finishes only after you report ready:
-
-   ```sh
-   timeout 600 sh -c 'until herdr pane get "$1" | grep -q "old coordinator"; do sleep 5; done' _ <old pane> &&
-   herdr agent wait <old pane> --until idle --until done --timeout 300000 >/dev/null && echo "old coordinator is finished"
-   ```
-
-   When it prints that, close the old one, by `herdr tab close <tab-id>` when it is alone in its tab and `herdr pane close <pane-id>` otherwise, and tell the user in one line. If it fails or the old one is blocked, leave it open and say why.
+**Move the coordinator** to the other kind when your own side is `out` and the other is not, or, in Claude Code, to your own kind when the reminder says this conversation is full (OMP compacts its own). Read `moving.md` beside this file and follow it.
 
 ## Review
 
