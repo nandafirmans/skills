@@ -15,7 +15,7 @@ Tell the user which branch each checkout was on, how to go back, and what the fi
 
 ## Browser test
 
-Start the developer with the browser tools. A server that answers is not a test. Put this in the brief:
+Start the developer with the browser tools: `opencode`, which uses the user's signed-in Chrome, unless the user names another. When its `browse` tool says another extension's popup covers the page, one press of Escape clears it; put that in the brief. A server that answers is not a test. Put this in the brief:
 - The checks to go through, from the plan or the request, each with the screen and what should be seen.
 - Report every check as passed, failed or not tested, with the reason, and save screenshots to `/tmp` where the tools can; otherwise say what was seen.
 - Use the user's signed-in browser in a new tab. Never type a password or other credential: when a sign-in is needed, stop and ask the user to do it.

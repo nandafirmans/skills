@@ -1,4 +1,7 @@
+import contextlib
+import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -100,20 +103,22 @@ class TaskTest(unittest.TestCase):
         log.unlink()
         self.assertIn("dev-1: gone", self.run_task("show", "2").stdout)
 
-    def test_a_codex_conversation_can_be_reopened(self):
+    def test_an_opencode_conversation_can_be_reopened(self):
         folder = self.file.parent.parent
-        log = folder / ".codex/sessions/2026/12/30/rollout-2026-12-30T10-00-00-abc-1.jsonl"
-        log.parent.mkdir(parents=True)
-        log.write_text('{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":54000,"cached_input_tokens":50000}}}}\n')
+        database = folder / ".local/share/opencode/opencode.db"
+        database.parent.mkdir(parents=True)
+        with contextlib.closing(sqlite3.connect(database)) as db, db:
+            db.execute("create table session_message (session_id text, type text, seq integer, data text)")
+            for seq, tokens in ((1, 9000), (2, 4000)):
+                db.execute("insert into session_message values ('ses_1', 'assistant', ?, ?)", (seq, json.dumps({"tokens": {"input": tokens, "cache": {"read": 50000, "write": 0}}})))
         stub = folder / "herdr"
-        stub.write_text(f'#!/bin/sh\n[ $2 = get ] && echo \'{{"result":{{"agent":{{"agent":"codex","agent_session":{{"value":"abc-1"}},"cwd":"{folder}"}}}}}}\' || echo Summary: fixed\n')
+        stub.write_text(f'#!/bin/sh\n[ $2 = get ] && echo \'{{"result":{{"agent":{{"agent":"opencode","agent_session":{{"value":"ses_1"}},"cwd":"{folder}"}}}}}}\' || echo Summary: fixed\n')
         stub.chmod(0o755)
         self.env["HOME"] = str(folder)
         self.run_task("add", "Label", "--group", "lib", "--worker", "dev-1", "--details", DETAILS, "--you", "do it")
         self.run_task("report", "dev-1")
-        self.assertIn(f"dev-1: codex resume abc-1 in {folder} (54k tokens)", self.run_task("show", "1").stdout)
-        with log.open("a") as file:
-            file.write('{"type":"compacted","payload":{}}\n')
+        self.assertIn(f"dev-1: opencode --session=ses_1 in {folder} (54k tokens)", self.run_task("show", "1").stdout)
+        database.unlink()
         self.assertIn("dev-1: gone", self.run_task("show", "1").stdout)
 
     def test_every_new_task_names_its_group(self):

@@ -3,14 +3,15 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 LOW, OUT = 80, 95  # percent used: from LOW on the work moves to another agent, from OUT on the coordinator too
 FILE = Path(os.environ.get("COORDINATOR_USAGE") or Path.home() / ".local/state/coordinator/claude-usage.json")
-CODEX = Path.home() / ".codex/sessions"
 LABELS = {"five_hour": "5 hours", "seven_day": "7 days"}
 
 
@@ -53,33 +54,27 @@ def omp():
         return []
 
 
-def codex():
-    """Read the limits Codex noted with its last reply on this machine; it has no command that prints them."""
+def opencode():
+    """Ask the opencode-codex-usage plugin; it sends a tiny request to OpenAI to find out."""
     try:
-        files = sorted(CODEX.glob("*/*/*/*.jsonl"), key=lambda file: file.stat().st_mtime, reverse=True)
-        for file in files[:5]:  # the newest ones may hold no reply yet
-            with open(file, "rb") as log:
-                log.seek(max(0, file.stat().st_size - 1_000_000))
-                for line in reversed(log.read().splitlines()):
-                    if b'"rate_limits":{' not in line.replace(b" ", b""):
-                        continue
-                    try:
-                        limits = json.loads(line)["payload"]["rate_limits"]
-                        windows = [limits[name] for name in ("primary", "secondary") if limits.get(name)]
-                        found = [(f"{w['window_minutes'] // 1440} days" if w["window_minutes"] >= 1440 else f"{w['window_minutes'] // 60} hours", w["used_percent"], w["resets_at"]) for w in windows]
-                    except (ValueError, KeyError, TypeError):
-                        continue  # a cut line, or one that only quotes the words
-                    if found:
-                        return found
-    except OSError:
-        pass
-    return []
+        result = subprocess.run(["opencode-codex-usage", "--json", "--no-notify"], capture_output=True, text=True, timeout=4)
+        report, found = json.loads(result.stdout), []
+        for name, used in report["used"].items():
+            minutes = report["windowMinutes"][name]
+            left = sum(int(count) * {"d": 86400, "h": 3600, "m": 60}[unit] for count, unit in re.findall(r"(\d+)([dhm])", report["reset"][name]))
+            found.append((f"{minutes // 1440} days" if minutes >= 1440 else f"{minutes // 60} hours", used, time.time() + left + 60))
+        return found
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired):
+        return []
 
 
 def lines():
     """Return the level of each side, and one printable line for each."""
     levels, text = [], []
-    for side, limits in (("claude", claude()), ("omp", omp()), ("codex", codex())):
+    with ThreadPoolExecutor() as pool:  # together, since OMP gives the reminder 5 seconds
+        asked = [(side, pool.submit(ask)) for side, ask in (("claude", claude), ("omp", omp), ("opencode", opencode))]
+    for side, answer in asked:
+        limits = answer.result()
         limits = [(label, used if resets > time.time() else 0, resets) for label, used, resets in limits]
         top = max((used for _, used, _ in limits), default=None)
         level = "unknown" if top is None else "out" if top >= OUT else "low" if top >= LOW else "ok"

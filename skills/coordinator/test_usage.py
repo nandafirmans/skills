@@ -62,20 +62,19 @@ class UsageTest(unittest.TestCase):
         (self.folder / "omp").write_text("#!/bin/sh\necho broken\nexit 1\n")
         self.assertEqual(self.levels()[1], "unknown")
 
-    def test_codex_limits_come_from_its_newest_reply(self):
-        folder = self.folder / ".codex/sessions/2026/12/30"
-        folder.mkdir(parents=True)
+    def test_opencode_limits_come_from_its_plugin(self):
+        def report(text):
+            stub = self.folder / "opencode-codex-usage"
+            stub.write_text(f"#!/bin/sh\necho '{text}'\n")
+            stub.chmod(0o755)
 
-        def reply(used):
-            return json.dumps({"payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": used, "window_minutes": 300, "resets_at": SOON}, "secondary": None}}}) + "\n"
-
-        (folder / "a.jsonl").write_text(reply(10) + reply(85) + '{"payload": {"text": "rate_limits"}}\n')
-        os.utime(folder / "a.jsonl", (SOON - 9000, SOON - 9000))
-        (folder / "b.jsonl").write_text('{"type": "session_meta", "payload": {}}\n')
-        self.assertIn("codex: low (5 hours 85%", self.run_script())
+        report(json.dumps({"status": "ok", "used": {"primary": 85, "secondary": 5}, "reset": {"primary": "2h19m", "secondary": "6d6h"}, "windowMinutes": {"primary": 300, "secondary": 10080}}))
+        self.assertIn("opencode: low (5 hours 85%", self.run_script())
         self.omp(95)
         self.run_script("save", data=claude(97, 10))
-        self.assertNotIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))  # it never moves to Codex
+        self.assertNotIn("Move the coordinator", self.run_script("remind", "omp", script="task.py"))  # it never moves to OpenCode
+        report('{"status": "error", "statusCode": 401, "error": "Unauthorized"}')
+        self.assertEqual(self.levels()[2], "unknown")
 
     def test_the_reminder_shows_usage_only_from_low_on(self):
         self.assertNotIn("[usage]", self.run_script("remind", script="task.py"))
