@@ -155,7 +155,7 @@ Start every worker with the model and effort its job calls for; without them it 
 | Developer, clear task | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` | `developer.json` |
 | Developer, hard task: unclear, cause not known, risky, or in code several apps share | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` | `developer-hard.json` |
 | Reviewer | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=high` | `reviewer.json` |
-| Investigator | `--model sonnet --effort medium` | `--model=openai-codex/gpt-6.1-terra --thinking=medium` | `investigator.json` |
+| Investigator | `--model opus --effort medium` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` | `investigator.json` |
 | Coordinator, when you move | `--model sonnet --effort medium --tools Bash,Read,Edit,Write,Skill,ToolSearch,TaskStop,Monitor` | `--model=openai-codex/gpt-6.2-sol --thinking=medium` | never: no guard |
 
 - **A coordinator starts with few tools.** That `--tools` list saves about 15k tokens on every step; its MCP servers stay available. Workers get the full set.
